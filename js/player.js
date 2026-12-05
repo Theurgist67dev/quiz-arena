@@ -102,6 +102,14 @@ function playerOnMessage(d) {
       $('#pr-points').textContent = '+' + d.points;
       $('#pr-streak').textContent = d.streak >= 2 ? `🔥 Jawaban benar beruntun: ${d.streak}` : '';
       $('#pr-rank').textContent = `Peringkatmu ${ordinal(d.rank)} dari ${d.total} pemain`;
+      $('#pr-next').disabled = false;
+      $('#pr-status').textContent = 'Tekan Lanjut jika sudah siap. Permainan menunggu pemain lain.';
+      $('#pr-next').onclick = () => {
+        if (!player.conn || !player.conn.open) return;
+        $('#pr-next').disabled = true;
+        $('#pr-status').textContent = 'Kamu sudah siap. Menunggu pemain lain…';
+        player.conn.send({ t: 'ready', i: player.qIndex });
+      };
       showSub('view-play', 'play-result');
       break;
     }

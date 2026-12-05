@@ -265,6 +265,8 @@ class HostGame {
         t: 'reveal',
         gotIt: p.lastGotIt,
         answered: p.choice !== null,
+        correctAnswer: q.answers.filter(a => a.correct).map(a => a.text).join(' / '),
+        explanation: q.explanation || '',
         points: p.lastPts,
         score: p.score,
         streak: p.streak,

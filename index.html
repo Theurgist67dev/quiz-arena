@@ -19,14 +19,20 @@
   <div class="home-wrap">
     <h1 class="logo">QUIZ <span>ARENA</span></h1>
     <p class="tagline">Kuis langsung untuk belajar dan bermain bersama.</p>
-    <div id="account-panel" class="card account-panel"></div>
-    <section class="card community-panel">
+    <div class="home-toolbar" aria-label="Menu pemain">
+      <button class="home-icon-btn" data-home-panel="profile" aria-label="Profil pemain" title="Profil pemain">👤<span>Profil</span></button>
+      <button class="home-icon-btn" data-home-panel="leaderboard" aria-label="Leaderboard" title="Leaderboard">🏆<span>Leaderboard</span></button>
+      <button class="home-icon-btn" data-home-panel="groups" aria-label="Grup teman" title="Grup teman">👥<span>Grup</span></button>
+      <button class="home-icon-btn" data-home-panel="search" aria-label="Cari pemain" title="Cari pemain">🔎<span>Cari</span></button>
+    </div>
+    <div id="home-panel-profile" class="home-panel"><div id="account-panel" class="card account-panel"></div></div>
+    <section id="home-panel-search" class="card community-panel home-panel">
       <h2>Profil pemain lain</h2>
       <p class="muted">Cari pemain menggunakan ID unik mereka.</p>
       <div class="community-search"><input id="public-player-code" maxlength="8" placeholder="Masukkan ID pemain"><button id="public-player-search" class="btn">Cari</button></div>
       <div id="public-player-result" aria-live="polite"></div>
     </section>
-    <section class="card community-panel">
+    <section id="home-panel-groups" class="card community-panel home-panel">
       <h2>👥 Grup teman</h2>
       <p class="muted">Buat grup sendiri atau gabung menggunakan kode undangan teman.</p>
       <div class="community-search"><input id="group-name" maxlength="40" placeholder="Nama grup baru"><button id="group-create" class="btn">Buat</button></div>
@@ -34,7 +40,7 @@
       <div id="my-groups"><p class="muted">Memuat grup…</p></div>
       <div id="group-leaderboard"></div>
     </section>
-    <section class="card community-panel">
+    <section id="home-panel-leaderboard" class="card community-panel home-panel">
       <h2>🏆 Leaderboard global</h2>
       <p class="muted">Pemain dengan kemenangan terbanyak berada di posisi teratas.</p>
       <div id="global-leaderboard"><p class="muted">Memuat peringkat…</p></div>

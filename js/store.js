@@ -54,6 +54,7 @@ function deleteQuiz(id) {
 function blankQuestion() {
   return {
     text: '',
+    explanation: '',
     answers: [
       { text: '', correct: false }, { text: '', correct: false },
       { text: '', correct: false }, { text: '', correct: false },
@@ -103,6 +104,7 @@ function importQuizJson(text) {
     title: String(data.title).slice(0, 80),
     questions: data.questions.map(q => ({
       text: String(q.text || '').slice(0, 200),
+      explanation: String(q.explanation || '').slice(0, 1200),
       answers: (Array.isArray(q.answers) ? q.answers : []).slice(0, 4).map(a => ({
         text: String(a.text || '').slice(0, 100),
         correct: !!a.correct,

@@ -146,6 +146,66 @@ async function handleApi(request, env) {
     }});
   }
 
+
+  if (path === "/api/groups" && method === "GET") {
+    const playerRow = await authenticatedPlayer(request, env);
+    if (!playerRow) return fail("Sesi pemain tidak valid.", 401);
+    const rows = await env.DB.prepare(
+      "SELECT g.id, g.invite_code, g.name, g.owner_player_id, COUNT(gm.player_id) AS member_count FROM group_members mine JOIN groups g ON g.id = mine.group_id JOIN group_members gm ON gm.group_id = g.id WHERE mine.player_id = ? AND g.is_active = 1 GROUP BY g.id ORDER BY g.created_at DESC"
+    ).bind(playerRow.id).all();
+    return reply({ ok: true, groups: rows.results || [] });
+  }
+
+  if (path === "/api/groups" && method === "POST") {
+    const playerRow = await authenticatedPlayer(request, env);
+    if (!playerRow) return fail("Sesi pemain tidak valid.", 401);
+    const body = await readJson(request);
+    const name = typeof body.name === "string" ? body.name.trim().replace(/\\s+/g, " ").slice(0, 40) : "";
+    if (!name) return fail("Nama grup wajib diisi (1–40 karakter).");
+    const id = crypto.randomUUID();
+    let inviteCode = "";
+    let created = false;
+    for (let i = 0; i < 5 && !created; i++) {
+      inviteCode = randomCode(8);
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO groups (id, invite_code, name, owner_player_id) VALUES (?, ?, ?, ?)").bind(id, inviteCode, name, playerRow.id),
+          env.DB.prepare("INSERT INTO group_members (group_id, player_id) VALUES (?, ?)").bind(id, playerRow.id)
+        ]);
+        created = true;
+      } catch (error) {
+        if (!String(error).includes("UNIQUE")) throw error;
+      }
+    }
+    if (!created) return fail("Gagal membuat grup. Coba lagi.", 503);
+    return reply({ ok: true, group: { id, inviteCode, name, memberCount: 1 } }, 201);
+  }
+
+  if (path === "/api/groups/join" && method === "POST") {
+    const playerRow = await authenticatedPlayer(request, env);
+    if (!playerRow) return fail("Sesi pemain tidak valid.", 401);
+    const body = await readJson(request);
+    const inviteCode = typeof body.inviteCode === "string" ? body.inviteCode.trim().toUpperCase() : "";
+    if (!/^[A-Z2-9]{8}$/.test(inviteCode)) return fail("Kode undangan harus 8 karakter.");
+    const group = await env.DB.prepare("SELECT id, name, invite_code FROM groups WHERE invite_code = ? AND is_active = 1").bind(inviteCode).first();
+    if (!group) return fail("Grup tidak ditemukan.", 404);
+    await env.DB.prepare("INSERT OR IGNORE INTO group_members (group_id, player_id) VALUES (?, ?)").bind(group.id, playerRow.id).run();
+    return reply({ ok: true, group });
+  }
+
+  if (path === "/api/groups/leaderboard" && method === "GET") {
+    const playerRow = await authenticatedPlayer(request, env);
+    if (!playerRow) return fail("Sesi pemain tidak valid.", 401);
+    const groupId = String(url.searchParams.get("groupId") || "");
+    if (!groupId) return fail("Grup belum dipilih.");
+    const membership = await env.DB.prepare("SELECT 1 AS member FROM group_members WHERE group_id = ? AND player_id = ?").bind(groupId, playerRow.id).first();
+    if (!membership) return fail("Kamu bukan anggota grup ini.", 403);
+    const rows = await env.DB.prepare(
+      "SELECT ps.player_code, ps.display_name, ps.avatar_key, ps.games_played, ps.wins, ps.win_rate, ps.total_score FROM group_members gm JOIN player_stats ps ON ps.player_id = gm.player_id WHERE gm.group_id = ? ORDER BY ps.wins DESC, ps.win_rate DESC, ps.total_score DESC, ps.games_played ASC LIMIT 100"
+    ).bind(groupId).all();
+    return reply({ ok: true, players: rows.results || [] });
+  }
+
   if (path === "/api/leaderboard" && method === "GET") {
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
     const rows = await env.DB.prepare(

@@ -366,3 +366,29 @@ button, input, select, textarea { font: inherit; }
 .home-wrap { justify-content:flex-start; padding-top:1.5rem; }
 .home-wrap > .logo { margin-top:.2rem; }
 @media (max-width:480px) { .home-toolbar { gap:.45rem; } .home-icon-btn { min-width:58px; min-height:60px; padding:.4rem; } }
+
+
+/* ---------- UI polish: clearer hierarchy and controls ---------- */
+.logo { line-height: 1.05; text-shadow: 0 3px 0 rgba(0,0,0,.12); }
+.tagline { max-width: 34rem; font-size: clamp(.92rem, 2.5vw, 1.08rem); line-height: 1.55; letter-spacing: .01em; }
+.account-avatar { flex: 0 0 64px; border: 3px solid #dcd6ff; box-shadow: 0 2px 8px rgba(70,23,143,.12); }
+.avatar-picker { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: .5rem; margin: .2rem 0 .6rem; }
+.avatar-choice { min-width: 0; min-height: 48px; display: grid; place-items: center; border: 2px solid #e1deec; border-radius: 12px; background: #f7f6fc; font-size: 1.55rem; cursor: pointer; transition: border-color .12s, background .12s, transform .12s; }
+.avatar-choice:hover { background: #efecff; border-color: #a99add; }
+.avatar-choice:active { transform: scale(.96); }
+.avatar-choice.selected { background: #e9e3ff; border-color: var(--purple); box-shadow: 0 0 0 2px rgba(70,23,143,.12); }
+.avatar-choice:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
+.leaderboard-row { border: 0; border-radius: 8px; padding: .65rem .55rem; }
+#global-leaderboard .leaderboard-row:nth-child(even),
+#group-leaderboard .leaderboard-row:nth-child(even) { background: #f3f2fa; }
+#global-leaderboard .leaderboard-row:nth-child(odd),
+#group-leaderboard .leaderboard-row:nth-child(odd) { background: #fff; }
+.btn.secondary { background: #fff; color: var(--purple); border: 1px solid #cfc7e6; border-bottom: 3px solid #cfc7e6; }
+.btn.secondary:hover { background: #f4f1ff; }
+.btn.secondary:active { border-bottom-width: 1px; }
+@media (max-width: 480px) {
+  .logo { font-size: clamp(2.5rem, 12vw, 3.2rem); letter-spacing: -1.5px; }
+  .tagline { max-width: 22rem; padding: 0 .5rem; }
+  .avatar-picker { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .leaderboard-row { gap: .4rem; padding: .6rem .4rem; font-size: .95rem; }
+}

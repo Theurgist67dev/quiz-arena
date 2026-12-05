@@ -160,7 +160,7 @@ async function handleApi(request, env) {
     const playerRow = await authenticatedPlayer(request, env);
     if (!playerRow) return fail("Sesi pemain tidak valid.", 401);
     const body = await readJson(request);
-    const name = typeof body.name === "string" ? body.name.trim().replace(/\\s+/g, " ").slice(0, 40) : "";
+    const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ").slice(0, 40) : "";
     if (!name) return fail("Nama grup wajib diisi (1–40 karakter).");
     const id = crypto.randomUUID();
     let inviteCode = "";

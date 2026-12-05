@@ -92,6 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  initProfile();
   initEditorEvents();
   initPlayerEvents();
 

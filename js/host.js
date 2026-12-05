@@ -180,7 +180,7 @@ class HostGame {
 
   renderPlayerChips() {
     const chips = [...this.players.entries()]
-      .map(([id, p]) => `<span class="chip" data-id="${id}">${esc(p.name)}</span>`).join('');
+      .map(([id, p]) => `<span class="chip" data-id="${esc(id)}">${esc(p.name)}</span>`).join('');
     $('#h-players').innerHTML = chips;
     $('#h-count').textContent = this.players.size;
     $('#h-start').disabled = this.players.size === 0;

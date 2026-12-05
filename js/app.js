@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (act === 'export') exportQuiz(getQuiz(id));
     else if (act === 'del') {
       const quiz = getQuiz(id);
-      if (confirm(`Delete "${quiz.title.trim() || 'Untitled quiz'}"?`)) {
+      if (confirm(`Hapus "${quiz.title.trim() || 'Kuis tanpa judul'}"?`)) {
         deleteQuiz(id);
         renderLibrary();
       }

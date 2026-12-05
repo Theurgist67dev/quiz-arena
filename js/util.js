@@ -1,6 +1,6 @@
 'use strict';
 
-const PEER_PREFIX = 'quizparty-v1-';
+const PEER_PREFIX = 'quizarena-v1-';
 const SHAPES = ['▲', '◆', '●', '■'];
 
 const $ = sel => document.querySelector(sel);
@@ -26,8 +26,7 @@ function showSub(root, id) {
 }
 
 function ordinal(n) {
-  const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  return `ke-${n}`;
 }
 
 function joinUrl(pin) {

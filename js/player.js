@@ -69,7 +69,7 @@ function playerOnMessage(d) {
       $('#p-join').disabled = false;
       $('#pw-name').textContent = d.name;
       showSub('view-play', 'play-wait');
-      if (d.inGame) $('#play-wait .muted').textContent = 'Game in progress — you join at the next question!';
+      if (d.inGame) $('#play-wait .muted').textContent = 'Permainan sedang berjalan — kamu akan bergabung pada pertanyaan berikutnya!';
       break;
 
     case 'q': {
@@ -100,7 +100,7 @@ function playerOnMessage(d) {
       box.classList.add(d.gotIt ? 'good' : 'bad');
       $('#pr-verdict').textContent = d.gotIt ? 'Benar! ✔' : (d.answered ? 'Salah ✘' : 'Terlambat ⌛');
       $('#pr-points').textContent = '+' + d.points;
-      $('#pr-streak').textContent = d.streak >= 2 ? `🔥 Answer streak: ${d.streak}` : '';
+      $('#pr-streak').textContent = d.streak >= 2 ? `🔥 Jawaban benar beruntun: ${d.streak}` : '';
       $('#pr-rank').textContent = `Peringkatmu ${ordinal(d.rank)} dari ${d.total} pemain`;
       showSub('view-play', 'play-result');
       break;

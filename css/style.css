@@ -299,3 +299,18 @@ button, input, select, textarea { font: inherit; }
 #play-end .podium .step .block { font-size: 1.8rem; }
 #play-end .board { width: 100%; max-width: 520px; }
 #play-end .center-box { padding-top: 1rem; }
+
+
+/* ---------- room invite actions ---------- */
+.room-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  width: 100%;
+}
+.room-actions .btn { min-height: 44px; }
+@media (max-width: 480px) {
+  .pinbar { gap: .8rem; padding: 1rem; width: 100%; }
+  .room-actions .btn { flex: 1 1 130px; font-size: .9rem; padding: .65rem .7rem; }
+}

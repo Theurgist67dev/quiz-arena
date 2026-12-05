@@ -117,6 +117,20 @@ function renderAccount() {
 }
 function currentPlayerProfile() { return savedPlayer()?.profile || null; }
 function initProfile() {
+  document.querySelectorAll('[data-home-panel]').forEach(button => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.homePanel;
+      const panel = document.querySelector('#home-panel-' + key);
+      const wasOpen = panel?.classList.contains('open');
+      document.querySelectorAll('.home-panel').forEach(item => item.classList.remove('open'));
+      document.querySelectorAll('[data-home-panel]').forEach(item => item.classList.remove('active'));
+      if (panel && !wasOpen) {
+        panel.classList.add('open');
+        button.classList.add('active');
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  });
   renderAccount();
   loadGlobalLeaderboard();
   const searchButton = document.querySelector('#public-player-search');

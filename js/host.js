@@ -192,6 +192,11 @@ class HostGame {
     this.qIndex = i;
     this.phase = 'question';
     const q = this.question();
+    // Acak posisi pilihan jawaban setiap ronde; teks dan tanda benar ikut berpindah.
+    for (let k = q.answers.length - 1; k > 0; k--) {
+      const j = Math.floor(Math.random() * (k + 1));
+      [q.answers[k], q.answers[j]] = [q.answers[j], q.answers[k]];
+    }
     for (const p of this.players.values()) {
       p.choice = null;
       p.answerMs = 0;

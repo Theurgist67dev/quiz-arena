@@ -66,13 +66,13 @@ SELECT
   p.player_code,
   p.display_name,
   p.avatar_key,
-  COUNT(gr.game_id) AS games_played,
-  COALESCE(SUM(gr.is_winner), 0) AS wins,
+  COUNT(g.id) AS games_played,
+  COALESCE(SUM(CASE WHEN g.id IS NOT NULL THEN gr.is_winner ELSE 0 END), 0) AS wins,
   CASE
-    WHEN COUNT(gr.game_id) = 0 THEN 0
-    ELSE ROUND(100.0 * SUM(gr.is_winner) / COUNT(gr.game_id), 1)
+    WHEN COUNT(g.id) = 0 THEN 0
+    ELSE ROUND(100.0 * SUM(CASE WHEN g.id IS NOT NULL THEN gr.is_winner ELSE 0 END) / COUNT(g.id), 1)
   END AS win_rate,
-  COALESCE(SUM(gr.score), 0) AS total_score
+  COALESCE(SUM(CASE WHEN g.id IS NOT NULL THEN gr.score ELSE 0 END), 0) AS total_score
 FROM players p
 LEFT JOIN game_results gr ON gr.player_id = p.id
 LEFT JOIN games g ON g.id = gr.game_id AND g.status = 'completed'
@@ -83,3 +83,18 @@ CREATE VIEW IF NOT EXISTS global_leaderboard AS
 SELECT *
 FROM player_stats
 ORDER BY wins DESC, win_rate DESC, total_score DESC, games_played ASC;
+
+CREATE VIEW IF NOT EXISTS group_leaderboard AS
+SELECT
+  gm.group_id,
+  ps.player_id,
+  ps.player_code,
+  ps.display_name,
+  ps.avatar_key,
+  ps.games_played,
+  ps.wins,
+  ps.win_rate,
+  ps.total_score
+FROM group_members gm
+JOIN player_stats ps ON ps.player_id = gm.player_id
+ORDER BY gm.group_id, ps.wins DESC, ps.win_rate DESC, ps.total_score DESC, ps.games_played ASC;

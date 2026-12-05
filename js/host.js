@@ -179,6 +179,7 @@ class HostGame {
     for (const p of this.players.values()) {
       p.choice = null;
       p.answerMs = 0;
+      p.ready = false; // kesiapan ronde sebelumnya tidak boleh terbawa
       if (p.joinedAtQ >= i) p.joinedAtQ = i - 1;   // never exclude players from future questions
     }
     /* players who joined during the lobby are eligible immediately */

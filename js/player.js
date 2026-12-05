@@ -102,6 +102,8 @@ function playerOnMessage(d) {
       $('#pr-points').textContent = '+' + d.points;
       $('#pr-streak').textContent = d.streak >= 2 ? `🔥 Jawaban benar beruntun: ${d.streak}` : '';
       $('#pr-rank').textContent = `Peringkatmu ${ordinal(d.rank)} dari ${d.total} pemain`;
+      $('#pr-correction').textContent = d.correctAnswer ? (d.gotIt ? `Jawaban benar: ${d.correctAnswer}` : `Jawaban yang benar: ${d.correctAnswer}`) : '';
+      $('#pr-explanation').textContent = d.explanation || 'Belum ada penjelasan untuk pertanyaan ini.';
       $('#pr-next').disabled = false;
       $('#pr-status').textContent = 'Tekan Lanjut jika sudah siap. Permainan menunggu pemain lain.';
       $('#pr-next').onclick = () => {

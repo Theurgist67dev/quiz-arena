@@ -353,3 +353,16 @@ button, input, select, textarea { font: inherit; }
 
 .group-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.7rem .2rem; border-bottom:1px solid #e7e7e7; }
 .group-row small { display:block; font-size:.72rem; opacity:.7; margin-top:.2rem; overflow-wrap:anywhere; }
+
+/* Compact home menu: profile, groups and rankings open only when selected. */
+.home-toolbar { display:flex; justify-content:center; align-items:center; gap:clamp(.6rem,4vw,1.5rem); width:min(520px,94vw); margin:.2rem auto .4rem; }
+.home-icon-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.25rem; min-width:64px; min-height:64px; padding:.5rem .7rem; border:1px solid rgba(255,255,255,.28); border-radius:14px; background:rgba(255,255,255,.12); color:#fff; font-size:1.55rem; cursor:pointer; }
+.home-icon-btn span { font-size:.68rem; font-weight:700; }
+.home-icon-btn.active { background:#fff; color:var(--purple); box-shadow:0 3px 12px #0003; }
+.home-panel { display:none; width:min(520px,92vw); margin:.2rem auto 1rem; }
+.home-panel.open { display:flex; }
+.home-panel-profile.open { display:block; }
+.home-panel .community-panel { margin:0; }
+.home-wrap { justify-content:flex-start; padding-top:1.5rem; }
+.home-wrap > .logo { margin-top:.2rem; }
+@media (max-width:480px) { .home-toolbar { gap:.45rem; } .home-icon-btn { min-width:58px; min-height:60px; padding:.4rem; } }

@@ -93,7 +93,7 @@ class HostGame {
     let final = name, n = 2;
     while (taken.has(final.toLowerCase())) final = `${name.slice(0, 17)} ${n++}`;
     this.players.set(conn.connectionId, {
-      conn, name: final, score: 0, streak: 0, choice: null, answerMs: 0, joinedAtQ: this.qIndex, ready: false,
+      conn, name: final, playerCode: /^[A-Z2-9]{8}$/.test(String(d.playerCode || '').toUpperCase()) ? String(d.playerCode).toUpperCase() : null, score: 0, streak: 0, choice: null, answerMs: 0, joinedAtQ: this.qIndex, ready: false,
     });
     conn.send({ t: 'welcome', name: final, inGame: this.phase !== 'lobby' });
     if (this.phase === 'lobby') this.renderPlayerChips();

@@ -148,6 +148,22 @@ class HostGame {
     $('#h-qr').innerHTML = qr.createSvgTag({ cellSize: 3, margin: 2 });
     this.renderPlayerChips();
 
+    $('#h-copy-pin').onclick = async () => {
+      const ok = await copyText(this.pin);
+      showToast(ok ? 'PIN berhasil disalin!' : 'Tidak bisa menyalin PIN. Silakan salin manual.', ok ? 'success' : 'error');
+    };
+    $('#h-share').onclick = async () => {
+      const url = joinUrl(this.pin);
+      const message = `Ayo gabung Quiz Arena!\nPIN: ${this.pin}\nLink: ${url}`;
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Undangan Quiz Arena', text: message, url }); }
+        catch (err) { if (err.name !== 'AbortError') showToast('Gagal membagikan undangan.', 'error'); }
+      } else {
+        const ok = await copyText(message);
+        showToast(ok ? 'Undangan disalin. Bagikan ke temanmu!' : 'Gagal menyalin undangan.', ok ? 'success' : 'error');
+      }
+    };
+
     $('#h-start').onclick = () => this.startQuestion(0);
     $('#h-players').onclick = e => {
       const chip = e.target.closest('.chip');

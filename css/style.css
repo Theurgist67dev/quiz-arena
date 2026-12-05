@@ -350,3 +350,6 @@ button, input, select, textarea { font: inherit; }
 .leaderboard-name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .leaderboard-name b { display:block; }
 .leaderboard-stat { text-align:right; white-space:nowrap; }
+
+.group-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.7rem .2rem; border-bottom:1px solid #e7e7e7; }
+.group-row small { display:block; font-size:.72rem; opacity:.7; margin-top:.2rem; overflow-wrap:anywhere; }

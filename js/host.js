@@ -82,6 +82,11 @@ class HostGame {
   }
 
   handleJoin(conn, d) {
+    if (this.phase !== 'lobby') {
+      conn.send({ t: 'kick', reason: 'Permainan sudah dimulai. Minta host membuat ruang baru untuk bergabung.' });
+      setTimeout(() => { if (conn.open) conn.close(); }, 250);
+      return;
+    }
     let name = String(d.name || '').trim().slice(0, 20);
     if (!name) { conn.send({ t: 'kick', reason: 'Silakan pilih nama panggilan.' }); return; }
     const taken = new Set([...this.players.values()].map(p => p.name.toLowerCase()));

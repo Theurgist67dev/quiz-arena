@@ -33,7 +33,6 @@ function edRenderQuestion() {
   $('#ed-qtime').value = String(q.time);
   $('#ed-qpoints').value = q.points;
   $('#ed-explanation').value = q.explanation || '';
-  $('#ed-explanation').value = q.explanation || '';
   $('#ed-answers').innerHTML = q.answers.map((a, i) => `
     <div class="ans-row" data-i="${i}">
       <div class="ans-swatch c${i}">${SHAPES[i]}</div>

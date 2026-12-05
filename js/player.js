@@ -136,8 +136,6 @@ function playerOnMessage(d) {
 
     case 'end': {
       player.gameOver = true;
-      const medal = d.rank === 1 ? '🥇' : d.rank === 2 ? '🥈' : d.rank === 3 ? '🥉' : '🎉';
-      $('#pe-medal').textContent = medal;
       $('#pe-rank').textContent = `Peringkat ${ordinal(d.rank)}, ${player.name}!`;
       $('#pe-score').textContent = `Skor akhir: ${d.score} poin`;
       const ranked = d.players || [];

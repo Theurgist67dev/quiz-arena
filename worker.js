@@ -54,7 +54,7 @@ async function handleApi(request, env) {
     const name = cleanName(body.name);
     if (!name) return fail("Nama pemain wajib diisi (1–20 karakter).");
     const accessToken = randomHex(32);
-    const recoveryCode = randomHex(8).toUpperCase();
+    const recoveryCode = randomHex(16).toUpperCase();
     const id = crypto.randomUUID();
     let playerCode = "";
     let inserted = false;
@@ -82,7 +82,7 @@ async function handleApi(request, env) {
     const body = await readJson(request);
     const playerCode = typeof body.playerCode === "string" ? body.playerCode.trim().toUpperCase() : "";
     const recoveryCode = typeof body.recoveryCode === "string" ? body.recoveryCode.trim().toUpperCase() : "";
-    if (!/^[A-Z2-9]{8}$/.test(playerCode) || !/^[A-F0-9]{16}$/.test(recoveryCode)) {
+    if (!/^[A-Z2-9]{8}$/.test(playerCode) || !/^[A-F0-9]{32}$/.test(recoveryCode)) {
       return fail("ID pemain atau kode pemulihan tidak valid.", 401);
     }
     const playerRow = await env.DB.prepare(

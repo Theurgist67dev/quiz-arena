@@ -289,3 +289,13 @@ button, input, select, textarea { font: inherit; }
 #play-result.good { background: var(--ok); }
 #play-result.bad { background: var(--bad); }
 #pe-medal { font-size: 4rem; }
+
+/* ---------- player final podium ---------- */
+
+#play-end { padding: 1.2rem .7rem 2rem; align-items: center; }
+#play-end .podium { width: 100%; max-width: 520px; justify-content: center; gap: .35rem; }
+#play-end .podium .step { width: 33.333%; min-width: 0; }
+#play-end .podium .step .p-name { font-size: clamp(.7rem, 3vw, 1rem); }
+#play-end .podium .step .block { font-size: 1.8rem; }
+#play-end .board { width: 100%; max-width: 520px; }
+#play-end .center-box { padding-top: 1rem; }

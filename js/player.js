@@ -11,7 +11,10 @@ function playerShowJoinForm(pin) {
   playerTeardown();
   showSub('view-play', 'play-join');
   $('#p-pin').value = (pin || '').replace(/\D/g, '').slice(0, 6);
-  $('#p-name').value = $('#p-name').value || '';
+  const profile = currentPlayerProfile();
+  $('#p-name').value = profile?.name || '';
+  $('#p-name').readOnly = !!profile;
+  $('#p-name').placeholder = profile ? 'Nama dari profil tersimpan' : 'Buat profil di beranda';
   $('#p-join-err').textContent = '';
   setCleanup(playerTeardown);
   ($('#p-pin').value ? $('#p-name') : $('#p-pin')).focus();
@@ -27,9 +30,11 @@ function playerTeardown() {
 
 function playerJoin() {
   const pin = $('#p-pin').value.replace(/\D/g, '');
-  const name = $('#p-name').value.trim();
+  const profile = currentPlayerProfile();
+  const name = profile?.name || $('#p-name').value.trim();
   const errEl = $('#p-join-err');
   if (pin.length !== 6) { errEl.textContent = 'PIN permainan harus terdiri dari 6 angka.'; return; }
+  if (!profile) { errEl.textContent = 'Buat atau pulihkan profil pemain terlebih dahulu di beranda.'; return; }
   if (!name) { errEl.textContent = 'Masukkan nama panggilan!'; return; }
   errEl.textContent = '';
   $('#p-join').disabled = true;
@@ -48,7 +53,7 @@ function playerJoin() {
   peer.on('open', () => {
     const conn = peer.connect(PEER_PREFIX + pin, { reliable: true });
     player.conn = conn;
-    conn.on('open', () => conn.send({ t: 'join', name }));
+    conn.on('open', () => conn.send({ t: 'join', name, playerCode: profile.playerCode }));
     conn.on('data', d => playerOnMessage(d));
     conn.on('close', () => {
       if (!player.gameOver && player.peer) {

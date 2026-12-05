@@ -69,7 +69,7 @@ class HostGame {
       if (this.players.delete(conn.connectionId)) {
         if (this.phase === 'lobby') this.renderPlayerChips();
         if (this.phase === 'question') this.checkAllAnswered();
-        if (this.phase === 'board') this.updateReadyStatus();
+        if (this.phase === 'board' || this.phase === 'reveal') this.updateReadyStatus();
       }
     });
   }
@@ -96,7 +96,7 @@ class HostGame {
   }
 
   handleReady(conn, d) {
-    if (this.phase !== 'board' || d.i !== this.qIndex) return;
+    if (!['reveal', 'board'].includes(this.phase) || d.i !== this.qIndex) return;
     const p = this.players.get(conn.connectionId);
     if (!p || p.ready) return;
     p.ready = true;
@@ -264,7 +264,7 @@ class HostGame {
     showSub('view-host', 'host-reveal');
 
     clearTimeout(this.revealTimer);
-    this.revealTimer = setTimeout(() => this.showScoreboard(), 5000);
+    this.updateReadyStatus();
   }
 
   ranking() {
@@ -303,9 +303,11 @@ class HostGame {
   updateReadyStatus() {
     const active = [...this.players.values()].filter(p => p.conn.open);
     const ready = active.filter(p => p.ready).length;
-    $('#hb-ready').textContent = active.length
-      ? `${ready} dari ${active.length} pemain sudah siap`
-      : 'Menunggu pemain terhubung…';
+    const status = `${ready} dari ${active.length} pemain sudah siap`;
+    const hostStatus = $('#hr-ready');
+    if (hostStatus) hostStatus.textContent = status;
+    const boardStatus = $('#hb-ready');
+    if (boardStatus) boardStatus.textContent = status;
     if (active.length && ready === active.length) {
       if (this.qIndex === this.quiz.questions.length - 1) this.showPodium();
       else this.startQuestion(this.qIndex + 1);

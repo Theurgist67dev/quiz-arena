@@ -106,12 +106,12 @@ function renderAccount() {
   root.innerHTML = '<h2>Buat profil pemain</h2><p class="muted">Profil menyimpan nama dan identitasmu untuk permainan berikutnya.</p><input id="account-name" maxlength="20" placeholder="Nama panggilan (1–20 karakter)"><label class="muted" for="account-avatar">Pilih avatar</label><select id="account-avatar">' + AVATAR_OPTIONS.map((a,i) => '<option value="avatar-' + String(i+1).padStart(2,'0') + '">' + a + '</option>').join('') + '</select><button id="account-register" class="btn primary">Buat akun</button><hr><h3>Pulihkan akun lama</h3><input id="account-code" maxlength="8" placeholder="ID pemain (8 karakter)"><input id="account-recovery-code" maxlength="32" placeholder="Kode pemulihan (32 karakter)"><button id="account-recover" class="btn">Pulihkan akun</button><p id="account-note" class="muted"></p>';
   root.querySelector('#account-register').onclick = async () => {
     const note = root.querySelector('#account-note');
-    try { note.textContent = 'Membuat akun…'; const data = await profileRequest('profile/register', { name: root.querySelector('#account-name').value.trim(), avatar: root.querySelector('#account-avatar').value }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); alert('Akun berhasil dibuat. Simpan kode pemulihan ini di tempat aman:\n\n' + data.recoveryCode); }
+    try { note.textContent = 'Membuat akun…'; const data = await profileRequest('profile/register', { name: root.querySelector('#account-name').value.trim(), avatar: root.querySelector('#account-avatar').value }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); loadGroups(); alert('Akun berhasil dibuat. Simpan kode pemulihan ini di tempat aman:\n\n' + data.recoveryCode); }
     catch (e) { note.textContent = e.message; }
   };
   root.querySelector('#account-recover').onclick = async () => {
     const note = root.querySelector('#account-note');
-    try { note.textContent = 'Memulihkan akun…'; const data = await profileRequest('profile/recover', { playerCode: root.querySelector('#account-code').value.trim(), recoveryCode: root.querySelector('#account-recovery-code').value.trim() }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); showToast('Akun berhasil dipulihkan.', 'success'); }
+    try { note.textContent = 'Memulihkan akun…'; const data = await profileRequest('profile/recover', { playerCode: root.querySelector('#account-code').value.trim(), recoveryCode: root.querySelector('#account-recovery-code').value.trim() }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); loadGroups(); showToast('Akun berhasil dipulihkan.', 'success'); }
     catch (e) { note.textContent = e.message; }
   };
 }

@@ -131,6 +131,21 @@ async function handleApi(request, env) {
     return reply({ ok: true, profile: { id: playerRow.id, playerCode: playerRow.player_code, name, avatar: avatarKey } });
   }
 
+  if (path === "/api/profile/public" && method === "GET") {
+    const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+    if (!/^[A-Z2-9]{8}$/.test(code)) return fail("ID pemain tidak valid.");
+    const row = await env.DB.prepare(
+      "SELECT player_code, display_name, avatar_key FROM players WHERE player_code = ? AND is_active = 1"
+    ).bind(code).first();
+    if (!row) return fail("Profil tidak ditemukan.", 404);
+    const stats = await env.DB.prepare("SELECT games_played, wins, win_rate, total_score FROM player_stats WHERE player_code = ?").bind(code).first();
+    return reply({ ok: true, profile: {
+      playerCode: row.player_code, name: row.display_name, avatar: row.avatar_key,
+      gamesPlayed: stats?.games_played || 0, wins: stats?.wins || 0,
+      winRate: stats?.win_rate || 0, totalScore: stats?.total_score || 0
+    }});
+  }
+
   if (path === "/api/leaderboard" && method === "GET") {
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
     const rows = await env.DB.prepare(

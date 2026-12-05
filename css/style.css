@@ -314,3 +314,17 @@ button, input, select, textarea { font: inherit; }
   .pinbar { gap: .8rem; padding: 1rem; width: 100%; }
   .room-actions .btn { flex: 1 1 130px; font-size: .9rem; padding: .65rem .7rem; }
 }
+
+
+/* ---------- learning feedback on player result ---------- */
+.pr-correction {
+  width: 100%; max-width: 560px; padding: .8rem 1rem; border-radius: 10px;
+  background: rgba(0,0,0,.22); color: #fff; font-weight: 900; text-align: left;
+}
+.pr-explanation {
+  width: 100%; max-width: 560px; padding: 1rem; border-radius: 10px;
+  background: rgba(255,255,255,.96); color: #20212a; text-align: left;
+  line-height: 1.55; font-size: .95rem; overflow-wrap: anywhere;
+}
+.explanation-label { display: block; margin-top: 1rem; font-weight: 800; }
+#ed-explanation { width: 100%; box-sizing: border-box; margin-top: .45rem; }

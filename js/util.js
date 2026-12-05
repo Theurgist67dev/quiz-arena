@@ -133,6 +133,13 @@ function initProfile() {
     searchPublicPlayer();
     document.querySelector('#public-player-result')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
+  loadGroups();
+  document.querySelector('#group-create')?.addEventListener('click', createGroup);
+  document.querySelector('#group-join')?.addEventListener('click', joinGroup);
+  document.querySelector('#my-groups')?.addEventListener('click', e => {
+    const button = e.target.closest('[data-group-id]');
+    if (button) loadGroupLeaderboard(button.dataset.groupId);
+  });
 }
 
 async function profileGet(path) {
@@ -164,4 +171,56 @@ async function searchPublicPlayer() {
     const data = await profileGet('profile/public?code=' + encodeURIComponent(code));
     root.innerHTML = publicPlayerMarkup(data.profile);
   } catch (e) { root.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+
+async function authenticatedRequest(path, method = 'GET', body = null) {
+  const account = savedPlayer();
+  if (!account?.accessToken) throw new Error('Buat atau pulihkan profil terlebih dahulu.');
+  const options = { method, headers: { 'authorization': 'Bearer ' + account.accessToken, 'accept': 'application/json' }, cache: 'no-store' };
+  if (body !== null) { options.headers['content-type'] = 'application/json'; options.body = JSON.stringify(body); }
+  const response = await fetch('/api/' + path, options);
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || 'Permintaan gagal.');
+  return data;
+}
+function renderGroupRows(groups) {
+  const root = document.querySelector('#my-groups');
+  if (!root) return;
+  if (!groups.length) { root.innerHTML = '<p class="muted">Belum ada grup. Buat grup atau gabung dengan kode teman.</p>'; return; }
+  root.innerHTML = groups.map(g => '<div class="group-row"><div><b>' + esc(g.name) + '</b><small>Kode: ' + esc(g.invite_code) + ' · ' + g.member_count + ' anggota</small></div><button class="btn sm" data-group-id="' + esc(g.id) + '">Peringkat</button></div>').join('');
+}
+async function loadGroups() {
+  const root = document.querySelector('#my-groups');
+  if (!root) return;
+  if (!savedPlayer()?.accessToken) { root.innerHTML = '<p class="muted">Masuk ke profil pemain untuk memakai fitur grup.</p>'; return; }
+  root.innerHTML = '<p class="muted">Memuat grup…</p>';
+  try { const data = await authenticatedRequest('groups'); renderGroupRows(data.groups || []); }
+  catch(e) { root.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+async function loadGroupLeaderboard(groupId) {
+  const root = document.querySelector('#group-leaderboard');
+  if (!root) return;
+  root.innerHTML = '<p class="muted">Memuat peringkat grup…</p>';
+  try {
+    const data = await authenticatedRequest('groups/leaderboard?groupId=' + encodeURIComponent(groupId));
+    root.innerHTML = '<h3>Peringkat grup</h3>' + (data.players.length ? data.players.map((p,i) => '<div class="leaderboard-row"><b class="leaderboard-rank">' + (i+1) + '</b><span class="leaderboard-avatar">' + profileAvatar(p.avatar_key) + '</span><span class="leaderboard-name"><b>' + esc(p.display_name) + '</b><small>ID: ' + esc(p.player_code) + ' · ' + p.games_played + ' game</small></span><span class="leaderboard-stat"><b>' + p.wins + ' 🏆</b><small>' + p.win_rate + '%</small></span></div>').join('') : '<p class="muted">Belum ada hasil pertandingan.</p>');
+  } catch(e) { root.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+async function createGroup() {
+  const input = document.querySelector('#group-name');
+  try {
+    const data = await authenticatedRequest('groups', 'POST', { name: input.value.trim() });
+    input.value = '';
+    await loadGroups();
+    alert('Grup berhasil dibuat! Kode undangan: ' + data.group.inviteCode + '\\nBagikan kode ini kepada teman.');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+async function joinGroup() {
+  const input = document.querySelector('#group-invite-code');
+  try {
+    await authenticatedRequest('groups/join', 'POST', { inviteCode: input.value.trim().toUpperCase() });
+    input.value = '';
+    showToast('Berhasil bergabung ke grup.', 'success');
+    loadGroups();
+  } catch(e) { showToast(e.message, 'error'); }
 }

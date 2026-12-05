@@ -117,3 +117,34 @@ function renderAccount() {
 }
 function currentPlayerProfile() { return savedPlayer()?.profile || null; }
 function initProfile() { renderAccount(); }
+
+async function profileGet(path) {
+  const response = await fetch('/api/' + path, { headers: { 'accept': 'application/json' }, cache: 'no-store' });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || 'Data tidak dapat dimuat.');
+  return data;
+}
+function publicPlayerMarkup(p) {
+  return '<div class="public-player"><div class="account-avatar">' + profileAvatar(p.avatar) + '</div><div><b>' + esc(p.name) + '</b><small>ID: ' + esc(p.playerCode) + '</small><small>' + (p.wins || 0) + ' kemenangan · ' + (p.gamesPlayed || 0) + ' pertandingan · ' + (p.winRate || 0) + '% win rate</small></div></div>';
+}
+async function loadGlobalLeaderboard() {
+  const root = document.querySelector('#global-leaderboard');
+  if (!root) return;
+  root.innerHTML = '<p class="muted">Memuat peringkat…</p>';
+  try {
+    const data = await profileGet('leaderboard?limit=50');
+    if (!data.players.length) { root.innerHTML = '<p class="muted">Belum ada pertandingan selesai. Jadilah pemain pertama!</p>'; return; }
+    root.innerHTML = data.players.map((p,i) => '<div class="leaderboard-row"><b class="leaderboard-rank">' + (i+1) + '</b><span class="leaderboard-avatar">' + profileAvatar(p.avatar_key) + '</span><span class="leaderboard-name"><b>' + esc(p.display_name) + '</b><small>ID: ' + esc(p.player_code) + ' · ' + p.games_played + ' game</small></span><span class="leaderboard-stat"><b>' + p.wins + ' 🏆</b><small>' + p.win_rate + '%</small></span><button class="btn sm" data-player-code="' + esc(p.player_code) + '">Profil</button></div>').join('');
+  } catch (e) { root.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}
+async function searchPublicPlayer() {
+  const input = document.querySelector('#public-player-code');
+  const root = document.querySelector('#public-player-result');
+  const code = input.value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(code)) { root.innerHTML = '<p class="err">Masukkan ID pemain 8 karakter.</p>'; return; }
+  root.innerHTML = '<p class="muted">Mencari profil…</p>';
+  try {
+    const data = await profileGet('profile/public?code=' + encodeURIComponent(code));
+    root.innerHTML = publicPlayerMarkup(data.profile);
+  } catch (e) { root.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+}

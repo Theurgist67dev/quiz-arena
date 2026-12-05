@@ -328,3 +328,11 @@ button, input, select, textarea { font: inherit; }
 }
 .explanation-label { display: block; margin-top: 1rem; font-weight: 800; }
 #ed-explanation { width: 100%; box-sizing: border-box; margin-top: .45rem; }
+
+.account-panel { width:min(520px,92vw); margin:1.2rem auto; display:flex; flex-direction:column; gap:.7rem; }
+.account-panel input,.account-panel select { width:100%; box-sizing:border-box; padding:.8rem; border:1px solid #ccd0dc; border-radius:8px; font:inherit; }
+.account-panel h2,.account-panel h3 { margin:.2rem 0; }
+.account-profile { display:flex; align-items:center; gap:1rem; }
+.account-profile small { display:block; color:#666; margin-top:.2rem; }
+.account-avatar { width:64px; height:64px; border-radius:50%; background:#f0efff; display:grid; place-items:center; font-size:2.2rem; }
+.account-actions { display:flex; flex-wrap:wrap; gap:.5rem; }

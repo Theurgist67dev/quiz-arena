@@ -156,7 +156,9 @@ function initPlayerEvents() {
   $('#p-join').addEventListener('click', playerJoin);
   $('#p-name').addEventListener('keydown', e => { if (e.key === 'Enter') playerJoin(); });
 
-  $('#pb-next').addEventListener('click', () => {});\n\n  $('#pq-grid').addEventListener('click', e => {
+  $('#pb-next').addEventListener('click', () => {});
+
+  $('#pq-grid').addEventListener('click', e => {
     const btn = e.target.closest('button[data-c]');
     if (!btn || !player.conn || !player.conn.open) return;
     player.conn.send({ t: 'a', i: player.qIndex, c: +btn.dataset.c });

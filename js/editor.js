@@ -37,7 +37,7 @@ function edRenderQuestion() {
       <div class="ans-swatch c${i}">${SHAPES[i]}</div>
       <input type="text" maxlength="100" placeholder="Jawaban ${i + 1}${i >= 2 ? ' (opsional)' : ''}" value="${esc(a.text)}">
       <input type="checkbox" title="Jawaban benar" ${a.correct ? 'checked' : ''}>
-      ${q.answers.length > 2 ? '<button class="btn sm" data-act="rm" title="Remove">✕</button>' : ''}
+      ${q.answers.length > 2 ? '<button class="btn sm" data-act="rm" title="Hapus">✕</button>' : ''}
     </div>`).join('');
   $('#ed-adda').style.display = q.answers.length < 4 ? '' : 'none';
 }

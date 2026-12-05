@@ -49,7 +49,7 @@ class HostGame {
       } else if (err.type === 'peer-unavailable') {
         /* a player vanished mid-handshake; harmless */
       } else {
-        this.fatal(`Could not reach the signaling service (${err.type}). Check your internet connection and try again.`);
+        this.fatal(`Tidak dapat terhubung ke layanan koneksi (${err.type}). Periksa internet lalu coba lagi.`);
       }
     });
     peer.on('disconnected', () => {

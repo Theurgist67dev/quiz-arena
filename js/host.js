@@ -319,7 +319,7 @@ class HostGame {
     const ranked = this.ranking();
     for (const p of ranked) {
       if (p.conn.open) p.conn.send({
-        t: 'end', rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score,
+        t: 'end', rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score, players: ranked.map(x => ({ name: x.name, score: x.score })),
       });
     }
     const step = (p, cls, place) => p ? `

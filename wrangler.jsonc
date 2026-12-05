@@ -1,8 +1,18 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "quiz-arena",
+  "main": "worker.js",
   "compatibility_date": "2026-12-05",
   "assets": {
-    "directory": "."
-  }
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "quiz-arena-db",
+      "database_id": "3f331570-0f37-4d8d-847f-ee561de4ff26"
+    }
+  ]
 }

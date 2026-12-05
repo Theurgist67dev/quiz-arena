@@ -336,3 +336,17 @@ button, input, select, textarea { font: inherit; }
 .account-profile small { display:block; color:#666; margin-top:.2rem; }
 .account-avatar { width:64px; height:64px; border-radius:50%; background:#f0efff; display:grid; place-items:center; font-size:2.2rem; }
 .account-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+
+.community-panel { width:min(520px,92vw); margin:0 auto; display:flex; flex-direction:column; gap:.7rem; }
+.community-panel h2 { font-size:1.25rem; }
+.community-search { display:flex; gap:.45rem; }
+.community-search input { flex:1; min-width:0; padding:.7rem; border:1px solid #ccc; border-radius:7px; font:inherit; }
+.public-player { display:flex; align-items:center; gap:.8rem; padding:.8rem; border-radius:8px; background:#f3f2fa; }
+.public-player small,.leaderboard-name small,.leaderboard-stat small { display:block; font-size:.72rem; font-weight:600; opacity:.7; margin-top:.2rem; }
+#global-leaderboard { display:flex; flex-direction:column; gap:.4rem; }
+.leaderboard-row { display:flex; align-items:center; gap:.5rem; padding:.55rem .4rem; border-bottom:1px solid #e7e7e7; min-width:0; }
+.leaderboard-rank { width:1.5rem; text-align:center; }
+.leaderboard-avatar { font-size:1.5rem; }
+.leaderboard-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.leaderboard-name b { display:block; }
+.leaderboard-stat { text-align:right; white-space:nowrap; }

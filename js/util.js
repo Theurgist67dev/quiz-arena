@@ -103,7 +103,17 @@ function renderAccount() {
     root.querySelector('#account-logout').onclick = () => { if (confirm('Keluar dari akun di perangkat ini? Pastikan kode pemulihan sudah disimpan.')) { localStorage.removeItem(PROFILE_KEY); renderAccount(); } };
     return;
   }
-  root.innerHTML = '<h2>Buat profil pemain</h2><p class="muted">Profil menyimpan nama dan identitasmu untuk permainan berikutnya.</p><input id="account-name" maxlength="20" placeholder="Nama panggilan (1–20 karakter)"><label class="muted" for="account-avatar">Pilih avatar</label><select id="account-avatar">' + AVATAR_OPTIONS.map((a,i) => '<option value="avatar-' + String(i+1).padStart(2,'0') + '">' + a + '</option>').join('') + '</select><button id="account-register" class="btn primary">Buat akun</button><hr><h3>Pulihkan akun lama</h3><input id="account-code" maxlength="8" placeholder="ID pemain (8 karakter)"><input id="account-recovery-code" maxlength="32" placeholder="Kode pemulihan (32 karakter)"><button id="account-recover" class="btn">Pulihkan akun</button><p id="account-note" class="muted"></p>';
+  root.innerHTML = '<h2>Buat profil pemain</h2><p class="muted">Profil menyimpan nama dan identitasmu untuk permainan berikutnya.</p><input id="account-name" maxlength="20" placeholder="Nama panggilan (1–20 karakter)"><label class="muted">Pilih avatar</label><div id="avatar-picker" class="avatar-picker" role="group" aria-label="Pilih avatar">' + AVATAR_OPTIONS.map((a,i) => '<button type="button" class="avatar-choice' + (i === 0 ? ' selected' : '') + '" data-avatar="avatar-' + String(i+1).padStart(2,'0') + '" aria-pressed="' + (i === 0 ? 'true' : 'false') + '" aria-label="Avatar ' + (i+1) + '">' + a + '</button>').join('') + '</div><input id="account-avatar" type="hidden" value="avatar-01"><button id="account-register" class="btn primary">Buat akun</button><hr><h3>Pulihkan akun lama</h3><input id="account-code" maxlength="8" placeholder="ID pemain (8 karakter)"><input id="account-recovery-code" maxlength="32" placeholder="Kode pemulihan (32 karakter)"><button id="account-recover" class="btn secondary">Pulihkan akun</button><p id="account-note" class="muted"></p>';
+  root.querySelectorAll('[data-avatar]').forEach(button => {
+    button.addEventListener('click', () => {
+      root.querySelectorAll('[data-avatar]').forEach(item => {
+        const selected = item === button;
+        item.classList.toggle('selected', selected);
+        item.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      root.querySelector('#account-avatar').value = button.dataset.avatar;
+    });
+  });
   root.querySelector('#account-register').onclick = async () => {
     const note = root.querySelector('#account-note');
     try { note.textContent = 'Membuat akun…'; const data = await profileRequest('profile/register', { name: root.querySelector('#account-name').value.trim(), avatar: root.querySelector('#account-avatar').value }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); loadGroups(); alert('Akun berhasil dibuat. Simpan kode pemulihan ini di tempat aman:\n\n' + data.recoveryCode); }

@@ -140,6 +140,20 @@ function playerOnMessage(d) {
       $('#pe-medal').textContent = medal;
       $('#pe-rank').textContent = `Peringkat ${ordinal(d.rank)}, ${player.name}!`;
       $('#pe-score').textContent = `Skor akhir: ${d.score} poin`;
+      const ranked = d.players || [];
+      const step = (entry, cls, place) => entry ? `
+        <div class="step ${cls}">
+          <span class="p-name">${esc(entry.name)}</span>
+          <span class="p-pts">${entry.score} poin</span>
+          <div class="block">${place}</div>
+        </div>` : '';
+      $('#pe-podium').innerHTML =
+        step(ranked[1], 's2', '2') + step(ranked[0], 's1', '1') + step(ranked[2], 's3', '3');
+      $('#pe-rest').innerHTML = ranked.slice(3).map((entry, i) => `
+        <div class="board-row">
+          <span class="rank">${i + 4}</span><span class="name">${esc(entry.name)}</span>
+          <span class="pts">${entry.score}</span>
+        </div>`).join('');
       showSub('view-play', 'play-end');
       break;
     }

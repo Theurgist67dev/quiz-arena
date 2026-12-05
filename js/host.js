@@ -336,8 +336,13 @@ class HostGame {
     const boardStatus = $('#hb-ready');
     if (boardStatus) boardStatus.textContent = status;
     if (active.length && ready === active.length) {
-      if (this.qIndex === this.quiz.questions.length - 1) this.showPodium();
-      else this.startQuestion(this.qIndex + 1);
+      if (this.phase === 'reveal') {
+        // Sisipkan papan skor setelah hasil jawaban, agar tempo permainan tidak terasa terburu-buru.
+        this.showScoreboard();
+      } else if (this.phase === 'board') {
+        if (this.qIndex === this.quiz.questions.length - 1) this.showPodium();
+        else this.startQuestion(this.qIndex + 1);
+      }
     }
   }
 

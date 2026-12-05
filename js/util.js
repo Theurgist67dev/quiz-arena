@@ -116,7 +116,24 @@ function renderAccount() {
   };
 }
 function currentPlayerProfile() { return savedPlayer()?.profile || null; }
-function initProfile() { renderAccount(); }
+function initProfile() {
+  renderAccount();
+  loadGlobalLeaderboard();
+  const searchButton = document.querySelector('#public-player-search');
+  const codeInput = document.querySelector('#public-player-code');
+  const refreshButton = document.querySelector('#leaderboard-refresh');
+  const leaderboard = document.querySelector('#global-leaderboard');
+  if (searchButton) searchButton.addEventListener('click', searchPublicPlayer);
+  if (codeInput) codeInput.addEventListener('keydown', e => { if (e.key === 'Enter') searchPublicPlayer(); });
+  if (refreshButton) refreshButton.addEventListener('click', loadGlobalLeaderboard);
+  if (leaderboard) leaderboard.addEventListener('click', e => {
+    const button = e.target.closest('[data-player-code]');
+    if (!button) return;
+    codeInput.value = button.dataset.playerCode;
+    searchPublicPlayer();
+    document.querySelector('#public-player-result')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
 
 async function profileGet(path) {
   const response = await fetch('/api/' + path, { headers: { 'accept': 'application/json' }, cache: 'no-store' });

@@ -42,6 +42,51 @@ function edRenderQuestion() {
   $('#ed-adda').style.display = q.answers.length < 4 ? '' : 'none';
 }
 
+const MIXED_QUESTION_BANK = [
+  { text: 'Dalam Mobile Legends, berapa pemain dalam satu tim klasik?', answers: ['3', '4', '5', '6'], correct: 2 },
+  { text: 'Hewan apa yang punya tiga jantung?', answers: ['Gurita', 'Kucing', 'Kuda', 'Kupu-kupu'], correct: 0 },
+  { text: 'Apa nama makanan khas Jepang berupa nasi berbumbu cuka dengan topping?', answers: ['Kimchi', 'Sushi', 'Rendang', 'Taco'], correct: 1 },
+  { text: 'Jika kamu menyalakan mode pesawat, fungsi utama apa yang dinonaktifkan?', answers: ['Kamera', 'Koneksi seluler', 'Senter', 'Kalkulator'], correct: 1 },
+  { text: 'Planet yang terkenal dengan cincin besarnya adalah…', answers: ['Mars', 'Venus', 'Saturnus', 'Merkurius'], correct: 2 },
+  { text: 'Apa yang biasanya terjadi jika es batu dibiarkan di meja pada suhu ruang?', answers: ['Menguap langsung', 'Mencair', 'Membeku lebih keras', 'Berubah jadi pasir'], correct: 1 },
+  { text: 'Di game Minecraft, bahan utama untuk membuat obor adalah…', answers: ['Tongkat dan arang/batu bara', 'Air dan pasir', 'Besi dan kaca', 'Daun dan tanah'], correct: 0 },
+  { text: 'Mana yang termasuk buah, secara botani?', answers: ['Wortel', 'Kentang', 'Tomat', 'Bayam'], correct: 2 },
+  { text: 'Berapa sisi yang dimiliki sebuah segitiga?', answers: ['2', '3', '4', '5'], correct: 1 },
+  { text: 'Apa sebutan suara kucing dalam bahasa Indonesia?', answers: ['Menggonggong', 'Mengeong', 'Meringkik', 'Berkotek'], correct: 1 },
+  { text: 'Benda apa yang sering disebut punya “mata” tetapi tidak bisa melihat?', answers: ['Jarum', 'Buku', 'Gelas', 'Sepatu'], correct: 0 },
+  { text: 'Apa bahan utama pembuatan tempe?', answers: ['Kedelai', 'Singkong', 'Jagung', 'Kacang hijau'], correct: 0 },
+  { text: 'Jika sekarang pukul 14.00, tiga jam kemudian pukul…', answers: ['15.00', '16.00', '17.00', '18.00'], correct: 2 },
+  { text: 'Karakter ikonik yang dikenal memakai topi jerami di One Piece adalah…', answers: ['Zoro', 'Sanji', 'Monkey D. Luffy', 'Usopp'], correct: 2 },
+  { text: 'Apa nama alat untuk melihat benda sangat kecil?', answers: ['Teleskop', 'Mikroskop', 'Periskop', 'Kompas'], correct: 1 },
+  { text: 'Negara asal pizza yang dikenal sekarang adalah…', answers: ['Italia', 'Brasil', 'Mesir', 'Kanada'], correct: 0 },
+  { text: 'Dalam sepak bola, satu tim memainkan berapa pemain di lapangan pada awal pertandingan?', answers: ['9', '10', '11', '12'], correct: 2 },
+  { text: 'Apa yang menjadi sumber energi utama bagi Bumi?', answers: ['Bulan', 'Matahari', 'Mars', 'Angin'], correct: 1 },
+  { text: 'Teka-teki: semakin banyak diambil, semakin besar jadinya. Apakah itu?', answers: ['Lubang', 'Batu', 'Pohon', 'Bayangan'], correct: 0 },
+  { text: 'Aplikasi yang umum dipakai untuk navigasi dan melihat peta adalah…', answers: ['Google Maps', 'Kalkulator', 'Catatan', 'Galeri'], correct: 0 },
+];
+
+function edAddMixedQuestions() {
+  if (!edQuiz) return;
+  const bank = MIXED_QUESTION_BANK
+    .map(item => ({ ...item, answers: item.answers.map((text, i) => ({ text, correct: i === item.correct })), time: 20, points: 'standard' }));
+  for (let i = bank.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bank[i], bank[j]] = [bank[j], bank[i]];
+  }
+  const existing = new Set(edQuiz.questions.map(q => q.text.trim().toLowerCase()));
+  const fresh = bank.filter(q => !existing.has(q.text.trim().toLowerCase()));
+  if (!fresh.length) {
+    showToast('Semua soal campuran ini sudah ada di kuis.', 'info');
+    return;
+  }
+  edQuiz.questions.push(...fresh);
+  edIndex = edQuiz.questions.length - 1;
+  edSave();
+  edRenderTabs();
+  edRenderQuestion();
+  showToast(fresh.length + ' soal campuran berhasil ditambahkan!', 'success');
+}
+
 function initEditorEvents() {
   $('#ed-title').addEventListener('input', e => {
     if (!edQuiz) return;
@@ -56,6 +101,8 @@ function initEditorEvents() {
     edRenderTabs();
     edRenderQuestion();
   });
+
+  $('#ed-add-mix').addEventListener('click', edAddMixedQuestions);
 
   $('#ed-addq').addEventListener('click', () => {
     edQuiz.questions.push(blankQuestion());

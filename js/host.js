@@ -28,6 +28,7 @@ class HostGame {
     this.phase = 'lobby';
     this.peer = null;
     this.ticker = null;
+    this.revealTimer = null;
     this.idTries = 0;
     this.destroyed = false;
   }
@@ -68,6 +69,7 @@ class HostGame {
       if (this.players.delete(conn.connectionId)) {
         if (this.phase === 'lobby') this.renderPlayerChips();
         if (this.phase === 'question') this.checkAllAnswered();
+        if (this.phase === 'board') this.updateReadyStatus();
       }
     });
   }
@@ -76,6 +78,7 @@ class HostGame {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'join') this.handleJoin(conn, d);
     else if (d.t === 'a') this.handleAnswer(conn, d);
+    else if (d.t === 'ready') this.handleReady(conn, d);
   }
 
   handleJoin(conn, d) {
@@ -85,10 +88,19 @@ class HostGame {
     let final = name, n = 2;
     while (taken.has(final.toLowerCase())) final = `${name.slice(0, 17)} ${n++}`;
     this.players.set(conn.connectionId, {
-      conn, name: final, score: 0, streak: 0, choice: null, answerMs: 0, joinedAtQ: this.qIndex,
+      conn, name: final, score: 0, streak: 0, choice: null, answerMs: 0, joinedAtQ: this.qIndex, ready: false,
     });
     conn.send({ t: 'welcome', name: final, inGame: this.phase !== 'lobby' });
     if (this.phase === 'lobby') this.renderPlayerChips();
+    else if (this.phase === 'board') this.sendBoardTo(conn);
+  }
+
+  handleReady(conn, d) {
+    if (this.phase !== 'board' || d.i !== this.qIndex) return;
+    const p = this.players.get(conn.connectionId);
+    if (!p || p.ready) return;
+    p.ready = true;
+    this.updateReadyStatus();
   }
 
   handleAnswer(conn, d) {
@@ -251,9 +263,8 @@ class HostGame {
       </div>`).join('');
     showSub('view-host', 'host-reveal');
 
-    const last = this.qIndex === this.quiz.questions.length - 1;
-    $('#hr-next').textContent = last ? 'Podium 🏆' : 'Papan skor';
-    $('#hr-next').onclick = () => last ? this.showPodium() : this.showScoreboard();
+    clearTimeout(this.revealTimer);
+    this.revealTimer = setTimeout(() => this.showScoreboard(), 5000);
   }
 
   ranking() {
@@ -261,7 +272,9 @@ class HostGame {
   }
 
   showScoreboard() {
+    if (this.phase !== 'reveal' && this.phase !== 'board') return;
     this.phase = 'board';
+    for (const p of this.players.values()) p.ready = false;
     const ranked = this.ranking().slice(0, 5);
     $('#hb-rows').innerHTML = ranked.map((p, i) => `
       <div class="board-row ${i === 0 ? 'gold' : ''}">
@@ -269,7 +282,34 @@ class HostGame {
         <span class="pts">${p.score}</span>
       </div>`).join('');
     showSub('view-host', 'host-board');
-    $('#hb-next').onclick = () => this.startQuestion(this.qIndex + 1);
+    this.broadcast({
+      t: 'board',
+      i: this.qIndex,
+      last: this.qIndex === this.quiz.questions.length - 1,
+      players: this.ranking().map(p => ({ name: p.name, score: p.score })),
+    });
+    this.updateReadyStatus();
+  }
+
+  sendBoardTo(conn) {
+    conn.send({
+      t: 'board',
+      i: this.qIndex,
+      last: this.qIndex === this.quiz.questions.length - 1,
+      players: this.ranking().map(p => ({ name: p.name, score: p.score })),
+    });
+  }
+
+  updateReadyStatus() {
+    const active = [...this.players.values()].filter(p => p.conn.open);
+    const ready = active.filter(p => p.ready).length;
+    $('#hb-ready').textContent = active.length
+      ? `${ready} dari ${active.length} pemain sudah siap`
+      : 'Menunggu pemain terhubung…';
+    if (active.length && ready === active.length) {
+      if (this.qIndex === this.quiz.questions.length - 1) this.showPodium();
+      else this.startQuestion(this.qIndex + 1);
+    }
   }
 
   showPodium() {
@@ -304,6 +344,7 @@ class HostGame {
   destroy() {
     this.destroyed = true;
     clearInterval(this.ticker);
+    clearTimeout(this.revealTimer);
     if (this.peer) this.peer.destroy();
   }
 }

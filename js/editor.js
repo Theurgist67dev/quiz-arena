@@ -36,7 +36,7 @@ function edRenderQuestion() {
     <div class="ans-row" data-i="${i}">
       <div class="ans-swatch c${i}">${SHAPES[i]}</div>
       <input type="text" maxlength="100" placeholder="Jawaban ${i + 1}${i >= 2 ? ' (opsional)' : ''}" value="${esc(a.text)}">
-      <input type="checkbox" title="Jawaban benar" ${a.correct ? 'checked' : ''}>
+      <input type="checkbox" title="Jawaban benar" aria-label="Tandai jawaban ${i + 1} sebagai benar" ${a.correct ? 'checked' : ''}>
       ${q.answers.length > 2 ? '<button class="btn sm" data-act="rm" title="Hapus">✕</button>' : ''}
     </div>`).join('');
   $('#ed-adda').style.display = q.answers.length < 4 ? '' : 'none';
@@ -78,10 +78,16 @@ function initEditorEvents() {
 
   $('#ed-answers').addEventListener('input', e => {
     const row = e.target.closest('.ans-row');
-    if (!row) return;
+    if (!row || e.target.type !== 'text') return;
     const a = edQuiz.questions[edIndex].answers[+row.dataset.i];
-    if (e.target.type === 'text') a.text = e.target.value;
-    if (e.target.type === 'checkbox') a.correct = e.target.checked;
+    a.text = e.target.value;
+    edSave();
+  });
+  $('#ed-answers').addEventListener('change', e => {
+    const row = e.target.closest('.ans-row');
+    if (!row || e.target.type !== 'checkbox') return;
+    const a = edQuiz.questions[edIndex].answers[+row.dataset.i];
+    a.correct = e.target.checked;
     edSave();
   });
   $('#ed-answers').addEventListener('click', e => {

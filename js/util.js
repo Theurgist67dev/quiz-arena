@@ -226,7 +226,7 @@ async function createGroup() {
     const data = await authenticatedRequest('groups', 'POST', { name: input.value.trim() });
     input.value = '';
     await loadGroups();
-    alert('Grup berhasil dibuat! Kode undangan: ' + data.group.inviteCode + '\\nBagikan kode ini kepada teman.');
+    alert('Grup berhasil dibuat! Kode undangan: ' + data.group.inviteCode + '\nBagikan kode ini kepada teman.');
   } catch(e) { showToast(e.message, 'error'); }
 }
 async function joinGroup() {

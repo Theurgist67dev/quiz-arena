@@ -82,3 +82,38 @@ function ordinal(n) {
 function joinUrl(pin) {
   return location.origin + location.pathname + '#join/' + pin;
 }
+
+'use strict';
+const PROFILE_KEY = 'quizarena.player.v1';
+const AVATAR_OPTIONS = ['😀','😎','🤓','🐱','🐼','🦊','🐸','🐵','🐯','🐰','🐻','🐲'];
+function savedPlayer() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } }
+function savePlayer(data) { localStorage.setItem(PROFILE_KEY, JSON.stringify(data)); }
+function profileAvatar(key) { const n = Math.max(1, Math.min(12, Number(String(key || '').replace('avatar-', '')) || 1)); return AVATAR_OPTIONS[n - 1]; }
+async function profileRequest(path, body) {
+  const response = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Permintaan gagal.'); return data;
+}
+function renderAccount() {
+  const root = document.querySelector('#account-panel'); if (!root) return;
+  const account = savedPlayer();
+  if (account && account.accessToken && account.profile) {
+    const p = account.profile;
+    root.innerHTML = '<h2>Profil pemain</h2><div class="account-profile"><div class="account-avatar">' + profileAvatar(p.avatar) + '</div><div><b>' + esc(p.name) + '</b><small>ID: ' + esc(p.playerCode) + '</small><small>' + (p.wins || 0) + ' kemenangan · ' + (p.winRate || 0) + '% win rate</small></div></div><div class="account-actions"><button id="account-copy" class="btn">Salin ID</button><button id="account-logout" class="btn danger">Keluar akun</button></div><p id="account-note" class="muted"></p>';
+    root.querySelector('#account-copy').onclick = async () => { await copyText(p.playerCode); showToast('ID pemain disalin.', 'success'); };
+    root.querySelector('#account-logout').onclick = () => { if (confirm('Keluar dari akun di perangkat ini? Pastikan kode pemulihan sudah disimpan.')) { localStorage.removeItem(PROFILE_KEY); renderAccount(); } };
+    return;
+  }
+  root.innerHTML = '<h2>Buat profil pemain</h2><p class="muted">Profil menyimpan nama dan identitasmu untuk permainan berikutnya.</p><input id="account-name" maxlength="20" placeholder="Nama panggilan (1–20 karakter)"><label class="muted" for="account-avatar">Pilih avatar</label><select id="account-avatar">' + AVATAR_OPTIONS.map((a,i) => '<option value="avatar-' + String(i+1).padStart(2,'0') + '">' + a + '</option>').join('') + '</select><button id="account-register" class="btn primary">Buat akun</button><hr><h3>Pulihkan akun lama</h3><input id="account-code" maxlength="8" placeholder="ID pemain (8 karakter)"><input id="account-recovery-code" maxlength="32" placeholder="Kode pemulihan (32 karakter)"><button id="account-recover" class="btn">Pulihkan akun</button><p id="account-note" class="muted"></p>';
+  root.querySelector('#account-register').onclick = async () => {
+    const note = root.querySelector('#account-note');
+    try { note.textContent = 'Membuat akun…'; const data = await profileRequest('profile/register', { name: root.querySelector('#account-name').value.trim(), avatar: root.querySelector('#account-avatar').value }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); alert('Akun berhasil dibuat. Simpan kode pemulihan ini di tempat aman:\n\n' + data.recoveryCode); }
+    catch (e) { note.textContent = e.message; }
+  };
+  root.querySelector('#account-recover').onclick = async () => {
+    const note = root.querySelector('#account-note');
+    try { note.textContent = 'Memulihkan akun…'; const data = await profileRequest('profile/recover', { playerCode: root.querySelector('#account-code').value.trim(), recoveryCode: root.querySelector('#account-recovery-code').value.trim() }); savePlayer({ profile: data.profile, accessToken: data.accessToken }); renderAccount(); showToast('Akun berhasil dipulihkan.', 'success'); }
+    catch (e) { note.textContent = e.message; }
+  };
+}
+function currentPlayerProfile() { return savedPlayer()?.profile || null; }
+function initProfile() { renderAccount(); }

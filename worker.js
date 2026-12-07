@@ -43,11 +43,75 @@ async function authenticatedPlayer(request, env) {
   ).bind(tokenHash).first();
 }
 
+async function callSakelar(env, model, messages) {
+  const response = await fetch("https://api.sakelar.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "authorization": `Bearer ${env.SAKELAR_API_KEY}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ model, messages, max_tokens: 500 })
+  });
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error("Respons penyedia AI tidak valid."); }
+  if (!response.ok) {
+    console.error("Sakelar upstream status:", response.status);
+    throw new Error("Penyedia AI sedang gagal memproses permintaan.");
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("Model AI tidak mengembalikan jawaban.");
+  }
+  return { content: content.trim(), model: data.model || model, usage: data.usage || null };
+}
+
 async function handleApi(request, env) {
   if (!env.DB) return fail("Database belum dikonfigurasi.", 503);
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+
+  if (path === "/api/ai/agent" && method === "POST") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    if (!env.SAKELAR_API_KEY) return fail("Kunci Sakelar belum dikonfigurasi.", 503);
+
+    const body = await readJson(request);
+    const role = typeof body.role === "string" ? body.role.trim().toLowerCase() : "";
+    const roleEnv = {
+      architect: "SAKELAR_MODEL_ARCHITECT",
+      developer: "SAKELAR_MODEL_DEVELOPER",
+      reviewer: "SAKELAR_MODEL_REVIEWER",
+      tester: "SAKELAR_MODEL_TESTER"
+    };
+    if (!Object.prototype.hasOwnProperty.call(roleEnv, role)) return fail("Peran harus architect, developer, reviewer, atau tester.");
+    const model = env[roleEnv[role]];
+    if (!model) return fail("Model untuk peran ini belum dikonfigurasi.", 503);
+
+    const task = typeof body.task === "string" ? body.task.trim() : "";
+    const context = typeof body.context === "string" ? body.context.trim() : "";
+    if (!task || task.length > 2500 || context.length > 1000) {
+      return fail("Tugas wajib diisi (maksimal 2.500 karakter) dan konteks maksimal 1.000 karakter.");
+    }
+    const systemByRole = {
+      architect: "Kamu adalah AI software architect. Rancang solusi teknis yang sederhana, aman, dan kompatibel dengan proyek. Jangan mengklaim telah mengubah atau menguji kode.",
+      developer: "Kamu adalah AI developer. Berikan patch atau kode yang tepat berdasarkan konteks. Jangan mengklaim perubahan sudah diterapkan.",
+      reviewer: "Kamu adalah AI code reviewer. Cari bug, risiko keamanan, regresi, dan ketidaksesuaian. Prioritaskan temuan yang dapat dibuktikan.",
+      tester: "Kamu adalah AI software tester. Susun skenario uji konkret, langkah reproduksi, hasil yang diharapkan, dan kriteria lulus/gagal. Jangan mengklaim tes telah dijalankan."
+    };
+    const userContent = context ? `KONTEKS PROYEK:\n${context}\n\nTUGAS:\n${task}` : task;
+    try {
+      const result = await callSakelar(env, model, [
+        { role: "system", content: systemByRole[role] },
+        { role: "user", content: userContent }
+      ]);
+      return reply({ ok: true, role, ...result });
+    } catch (error) {
+      console.error("Sakelar AI request failed:", String(error));
+      return fail("Permintaan ke model AI gagal. Tidak ada jawaban yang dapat digunakan.", 502);
+    }
+  }
 
   if (path === "/api/profile/register" && method === "POST") {
     const body = await readJson(request);

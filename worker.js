@@ -117,6 +117,13 @@ async function runScheduledAiExperiment(env, scheduledTime) {
     )
   `).run();
 
+  // Safety latch: this scheduled experiment is intentionally one-shot.
+  // Any existing run (completed, stopped, or still running) blocks another paid run.
+  const priorRun = await env.DB.prepare(
+    "SELECT id FROM ai_experiment_runs LIMIT 1"
+  ).first();
+  if (priorRun) return;
+
   const runKey = new Date(scheduledTime).toISOString();
   const task = "Lakukan audit teknis menyeluruh terhadap proyek Quiz Arena. Fokus pada kualitas pengalaman Solo Arena, akurasi penjelasan jawaban, reliabilitas multiplayer, keamanan API, penyimpanan hasil, performa Android, aksesibilitas, dan peluang monetisasi yang tidak merusak pengalaman pemain. Hasil harus konkret, diprioritaskan, dan bisa ditindaklanjuti. Jangan mengklaim telah mengubah atau menjalankan kode.";
   const created = await env.DB.prepare(
@@ -197,6 +204,50 @@ async function handleApi(request, env) {
   const path = url.pathname;
   const method = request.method;
 
+
+  if (path.startsWith("/api/ai/experiment/share/") && method === "GET") {
+    const shareToken = path.slice("/api/ai/experiment/share/".length);
+    if (!/^[a-f0-9]{64}$/.test(shareToken)) return fail("Tautan berbagi tidak valid.", 404);
+    try {
+      const tokenHash = await sha256(shareToken);
+      const share = await env.DB.prepare(
+        "SELECT expires_at FROM ai_experiment_shares WHERE token_hash = ? AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')"
+      ).bind(tokenHash).first();
+      if (!share) return fail("Tautan berbagi tidak ditemukan atau sudah kedaluwarsa.", 404);
+      const run = await env.DB.prepare(
+        "SELECT id, scheduled_time, status, task, architect, developer, reviewer, tester, total_charged_idr, error, created_at, completed_at FROM ai_experiment_runs ORDER BY id DESC LIMIT 1"
+      ).first();
+      const budget = await env.DB.prepare(
+        "SELECT limit_idr, spent_idr, reserved_idr, MAX(0, limit_idr - spent_idr - reserved_idr) AS available_idr FROM ai_budget WHERE id = 1"
+      ).first();
+      return reply({ ok: true, run, budget, share_expires_at: share.expires_at });
+    } catch (error) {
+      console.error("AI experiment share read failed:", String(error));
+      return fail("Hasil berbagi belum dapat dibaca.", 503);
+    }
+  }
+
+  if (path === "/api/ai/experiment/share" && method === "POST") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    try {
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS ai_experiment_shares (
+          token_hash TEXT PRIMARY KEY,
+          expires_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )
+      `).run();
+      const token = randomHex(32);
+      await env.DB.prepare(
+        "INSERT INTO ai_experiment_shares (token_hash, expires_at) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 day'))"
+      ).bind(await sha256(token)).run();
+      return reply({ ok: true, url: `${url.origin}/api/ai/experiment/share/${token}`, expires_in_hours: 24 });
+    } catch (error) {
+      console.error("AI experiment share creation failed:", String(error));
+      return fail("Gagal membuat tautan berbagi.", 503);
+    }
+  }
 
   if (path === "/api/ai/experiment/results" && method === "GET") {
     const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();

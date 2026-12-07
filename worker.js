@@ -93,6 +93,16 @@ async function handleApi(request, env) {
   const path = url.pathname;
   const method = request.method;
 
+  if (path === "/api/ai/budget" && method === "GET") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    const budget = await env.DB.prepare(
+      "SELECT limit_idr, spent_idr, reserved_idr, MAX(0, limit_idr - spent_idr - reserved_idr) AS available_idr FROM ai_budget WHERE id = 1"
+    ).first();
+    if (!budget) return fail("Ledger anggaran belum dibuat. Terapkan migrasi 0002_ai_budget.sql.", 503);
+    return reply({ ok: true, budget });
+  }
+
   if (path === "/api/ai/agent" && method === "POST") {
     const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);

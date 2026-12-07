@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Quiz Arena — AI Admin</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101318;color:#eef2f7}
+*{box-sizing:border-box}body{margin:0;padding:20px;max-width:760px;margin-inline:auto}
+h1{font-size:1.5rem;margin:.2rem 0}.muted{color:#9aa6b5;font-size:.92rem;line-height:1.5}
+.card{background:#191f29;border:1px solid #303a49;border-radius:14px;padding:16px;margin:16px 0}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #465366;border-radius:9px;background:#0e131a;color:#fff;font:inherit}
+textarea{min-height:110px;resize:vertical}
+button{padding:12px 16px;border:0;border-radius:9px;background:#3678ee;color:white;font-weight:700;font:inherit;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#354254}button:disabled{opacity:.5;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;border-radius:9px;min-height:56px;font-size:.85rem}
+.status{padding:10px;border-radius:8px;background:#111923;color:#b8c8db}
+.warning{border-left:3px solid #e2a83b;padding-left:12px}
+</style>
+</head>
+<body>
+<h1>QUIZ ARENA · AI Admin</h1>
+<p class="muted">Panel privat untuk memeriksa koneksi Sakelar dan menjalankan satu tugas AI. Token hanya disimpan sementara di memori halaman, tidak disimpan di browser dan tidak pernah dikirim ke GitHub.</p>
+<section class="card">
+<label for="token">AI Admin Token</label>
+<input id="token" type="password" autocomplete="off" placeholder="Tempel token admin Cloudflare di sini">
+<p class="muted">Jangan kirim token ini ke chat atau siapa pun. Gunakan token yang sama dengan secret <code>AI_ADMIN_TOKEN</code> di Worker.</p>
+<button id="check">Periksa model & anggaran</button>
+<div id="status" class="status" aria-live="polite">Belum diperiksa.</div>
+<pre id="diagnostics">Hasil pemeriksaan akan tampil di sini.</pre>
+</section>
+<section class="card">
+<h2>Jalankan satu tugas AI</h2>
+<p class="muted warning">Tombol ini membuat panggilan model berbayar. Jalankan hanya setelah daftar model dan anggaran berhasil diperiksa. Batas Rp17.922 adalah ledger aplikasi, bukan jaminan batas tagihan provider.</p>
+<label for="role">Peran AI</label>
+<select id="role">
+<option value="architect">Architect</option><option value="developer">Developer</option><option value="reviewer">Reviewer</option><option value="tester">Tester</option>
+</select>
+<label for="task">Tugas</label>
+<textarea id="task">Audit risiko teknis paling penting pada backend Quiz Arena yang sedang aktif. Berikan maksimal 3 temuan yang bisa dibuktikan dari konteks yang diberikan, urutkan berdasarkan dampak, dan sarankan satu langkah aman berikutnya. Jangan mengklaim telah mengubah atau menguji kode.</textarea>
+<label for="context">Konteks tambahan (opsional, maks. 1.000 karakter)</label>
+<textarea id="context" maxlength="1000" placeholder="Tempel potongan kode atau konteks yang relevan. Jangan masukkan rahasia."></textarea>
+<button id="run">Jalankan tugas (berbayar)</button>
+<pre id="result">Jawaban AI akan tampil di sini.</pre>
+</section>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let token = "";
+  const headers = () => ({Authorization:"Bearer " + token});
+  const show = (id, value) => $(id).textContent = typeof value === "string" ? value : JSON.stringify(value,null,2);
+  async function api(path, options={}) {
+    const response = await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
+    const data = await response.json().catch(()=>({ok:false,error:"Respons server bukan JSON."}));
+    if (!response.ok || data.ok === false) throw new Error(data.error || ("HTTP "+response.status));
+    return data;
+  }
+  $("check").addEventListener("click", async () => {
+    token = $("token").value.trim();
+    if (!token) { show("status","Masukkan AI Admin Token terlebih dahulu."); return; }
+    $("check").disabled = true; show("status","Memeriksa endpoint admin…");
+    try {
+      const [models,budget] = await Promise.all([api("/api/ai/models"),api("/api/ai/budget")]);
+      show("status","Berhasil: katalog model dan ledger anggaran dapat dibaca.");
+      show("diagnostics",{modelCount:models.count,models:models.models,budget:budget.budget});
+    } catch (e) { show("status","Pemeriksaan gagal: "+e.message); }
+    finally { $("check").disabled = false; }
+  });
+  $("run").addEventListener("click", async () => {
+    token = $("token").value.trim();
+    if (!token) { show("result","Masukkan token dan periksa model/anggaran terlebih dahulu."); return; }
+    const task = $("task").value.trim(), context = $("context").value.trim();
+    if (!task || task.length > 2500 || context.length > 1000) { show("result","Tugas wajib diisi (maks. 2.500 karakter); konteks maks. 1.000 karakter."); return; }
+    if (!confirm("Ini akan memanggil model AI berbayar. Lanjutkan satu kali?")) return;
+    $("run").disabled = true; show("result","AI sedang bekerja…");
+    try {
+      const data = await api("/api/ai/agent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:$("role").value,task,context})});
+      show("result",data);
+    } catch (e) { show("result","Gagal: "+e.message); }
+    finally { $("run").disabled = false; }
+  });
+  window.addEventListener("pagehide",()=>{token="";$("token").value="";});
+})();
+</script>
+</body>
+</html>

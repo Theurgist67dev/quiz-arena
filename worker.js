@@ -63,7 +63,13 @@ async function callSakelar(env, model, messages) {
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("Model AI tidak mengembalikan jawaban.");
   }
-  return { content: content.trim(), model: data.model || model, usage: data.usage || null };
+  return {
+    content: content.trim(),
+    model: data.model || model,
+    usage: data.usage || null,
+    finishReason: data?.choices?.[0]?.finish_reason || null,
+    requestId: response.headers.get("x-request-id") || null
+  };
 }
 
 
@@ -92,6 +98,32 @@ async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+
+  if (path === "/api/ai/models" && method === "GET") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    if (!env.SAKELAR_API_KEY) return fail("Kunci Sakelar belum dikonfigurasi.", 503);
+    try {
+      const response = await fetch("https://api.sakelar.ai/v1/models", {
+        method: "GET",
+        headers: { "authorization": `Bearer ${env.SAKELAR_API_KEY}` }
+      });
+      let data;
+      try { data = await response.json(); }
+      catch { throw new Error("Respons katalog model tidak valid."); }
+      if (!response.ok) {
+        console.error("Sakelar model catalogue status:", response.status);
+        return fail("Katalog model Sakelar tidak dapat dibaca.", 502);
+      }
+      const models = Array.isArray(data?.data)
+        ? data.data.filter(item => item && typeof item.id === "string").map(item => item.id)
+        : [];
+      return reply({ ok: true, count: models.length, models });
+    } catch (error) {
+      console.error("Sakelar model catalogue failed:", String(error));
+      return fail("Gagal mengambil daftar model dari Sakelar.", 502);
+    }
+  }
 
   if (path === "/api/ai/budget" && method === "GET") {
     const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();

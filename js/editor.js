@@ -7,6 +7,7 @@ let edIndex = 0;
 function renderEditor(quizId) {
   edQuiz = getQuiz(quizId);
   if (!edQuiz) { location.hash = 'library'; return; }
+  edRefreshLegacyExplanations();
   edIndex = 0;
   showView('view-editor');
   $('#ed-title').value = edQuiz.title;
@@ -53,9 +54,9 @@ const MIXED_QUESTION_BANK = [
   { text: 'Apa yang biasanya terjadi jika es batu dibiarkan di meja pada suhu ruang?', answers: ['Menguap langsung', 'Mencair', 'Membeku lebih keras', 'Berubah jadi pasir'], correct: 1, explanation: 'Suhu ruang biasanya lebih tinggi daripada titik beku air. Es menyerap energi panas dari udara dan meja di sekitarnya, sehingga susunan padatnya berubah menjadi air cair; perubahan wujud ini disebut mencair.' },
   { text: 'Di game Minecraft, bahan utama untuk membuat obor adalah…', answers: ['Tongkat dan arang/batu bara', 'Air dan pasir', 'Besi dan kaca', 'Daun dan tanah'], correct: 0, explanation: 'Dalam resep Minecraft, tongkat diletakkan di bawah batu bara atau arang pada crafting grid. Kombinasi itu menghasilkan obor yang dapat menerangi area gelap dan membantu mencegah monster muncul di tempat terang.' },
   { text: 'Mana yang termasuk buah, secara botani?', answers: ['Wortel', 'Kentang', 'Tomat', 'Bayam'], correct: 2, explanation: 'Dalam ilmu botani, buah terbentuk dari bagian bunga yang berkembang setelah pembuahan dan biasanya mengandung biji. Tomat memenuhi ciri tersebut, meskipun dalam kegiatan memasak sering diperlakukan sebagai sayuran.' },
-  { text: 'Berapa sisi yang dimiliki sebuah segitiga?', answers: ['2', '3', '4', '5'], correct: 1, explanation: 'Awalan 'tri-' berarti tiga. Karena itu, segitiga memiliki tiga ruas garis sebagai sisi dan tiga titik sudut; jumlah sudut dalamnya selalu 180 derajat pada geometri datar.' },
-  { text: 'Apa sebutan suara kucing dalam bahasa Indonesia?', answers: ['Menggonggong', 'Mengeong', 'Meringkik', 'Berkotek'], correct: 1, explanation: 'Kucing mengeluarkan suara vokal yang dalam bahasa Indonesia ditirukan sebagai 'meong'. Kata kerja untuk mengeluarkan suara itu adalah mengeong, berbeda dari anjing yang menggonggong.' },
-  { text: 'Benda apa yang sering disebut punya “mata” tetapi tidak bisa melihat?', answers: ['Jarum', 'Buku', 'Gelas', 'Sepatu'], correct: 0, explanation: 'Istilah 'mata' pada jarum merupakan penggunaan kata secara kiasan. Bagian itu adalah lubang kecil tempat benang dimasukkan agar jarum dapat digunakan untuk menjahit.' },
+  { text: 'Berapa sisi yang dimiliki sebuah segitiga?', answers: ['2', '3', '4', '5'], correct: 1, explanation: 'Awalan \'tri-\' berarti tiga. Karena itu, segitiga memiliki tiga ruas garis sebagai sisi dan tiga titik sudut; jumlah sudut dalamnya selalu 180 derajat pada geometri datar.' },
+  { text: 'Apa sebutan suara kucing dalam bahasa Indonesia?', answers: ['Menggonggong', 'Mengeong', 'Meringkik', 'Berkotek'], correct: 1, explanation: 'Kucing mengeluarkan suara vokal yang dalam bahasa Indonesia ditirukan sebagai \'meong\'. Kata kerja untuk mengeluarkan suara itu adalah mengeong, berbeda dari anjing yang menggonggong.' },
+  { text: 'Benda apa yang sering disebut punya “mata” tetapi tidak bisa melihat?', answers: ['Jarum', 'Buku', 'Gelas', 'Sepatu'], correct: 0, explanation: 'Istilah \'mata\' pada jarum merupakan penggunaan kata secara kiasan. Bagian itu adalah lubang kecil tempat benang dimasukkan agar jarum dapat digunakan untuk menjahit.' },
   { text: 'Apa bahan utama pembuatan tempe?', answers: ['Kedelai', 'Singkong', 'Jagung', 'Kacang hijau'], correct: 0, explanation: 'Kedelai yang telah diolah dicampur ragi tempe berisi kapang Rhizopus. Jaringan kapang tumbuh mengikat biji kedelai menjadi padat sekaligus menghasilkan rasa dan aroma khas tempe.' },
   { text: 'Jika sekarang pukul 14.00, tiga jam kemudian pukul…', answers: ['15.00', '16.00', '17.00', '18.00'], correct: 2, explanation: 'Hitung maju satu jam dari 14.00 menjadi 15.00, satu jam lagi 16.00, lalu satu jam lagi 17.00. Jadi, tiga jam setelah pukul 14.00 adalah pukul 17.00.' },
   { text: 'Karakter ikonik yang dikenal memakai topi jerami di One Piece adalah…', answers: ['Zoro', 'Sanji', 'Monkey D. Luffy', 'Usopp'], correct: 2, explanation: 'Topi jerami adalah benda yang sangat lekat dengan Luffy dan menjadi asal julukan kelompoknya, Bajak Laut Topi Jerami. Karena ciri khas itu, Luffy mudah dikenali dalam cerita One Piece.' },
@@ -66,6 +67,30 @@ const MIXED_QUESTION_BANK = [
   { text: 'Teka-teki: semakin banyak diambil, semakin besar jadinya. Apakah itu?', answers: ['Lubang', 'Batu', 'Pohon', 'Bayangan'], correct: 0, explanation: 'Ketika tanah atau bahan di dalam suatu lubang diambil, ruang kosong yang tersisa menjadi lebih lebar atau dalam. Jadi, benda yang 'membesar' saat semakin banyak diambil adalah lubang.' },
   { text: 'Aplikasi yang umum dipakai untuk navigasi dan melihat peta adalah…', answers: ['Google Maps', 'Kalkulator', 'Catatan', 'Galeri'], correct: 0, explanation: 'Google Maps menggabungkan peta digital dan data lokasi untuk membantu pengguna menemukan tempat serta memilih rute perjalanan. Aplikasi kalkulator atau galeri tidak memiliki fungsi navigasi tersebut.' },
 ];
+
+
+/* Refresh explanations in previously saved quizzes when their questions match
+   the built-in mixed bank. Custom questions are left untouched. */
+function edRefreshLegacyExplanations() {
+  if (!edQuiz || !Array.isArray(edQuiz.questions)) return;
+  const bankByQuestion = new Map(
+    MIXED_QUESTION_BANK.map(item => [item.text.trim().toLowerCase(), item])
+  );
+  let changed = false;
+  for (const q of edQuiz.questions) {
+    const item = bankByQuestion.get(String(q.text || '').trim().toLowerCase());
+    if (!item) continue;
+    const sameAnswers = Array.isArray(q.answers) &&
+      q.answers.length === item.answers.length &&
+      q.answers.every((a, i) => String(a.text || '').trim() === item.answers[i]);
+    if (!sameAnswers) continue;
+    if (q.explanation !== item.explanation) {
+      q.explanation = item.explanation;
+      changed = true;
+    }
+  }
+  if (changed) edSave();
+}
 
 function edAddMixedQuestions() {
   if (!edQuiz) return;

@@ -34,3 +34,18 @@ Optional `context` is limited to 1,000 characters. `task` is limited to 2,500 ch
 - No provider request is made by adding this code.
 - A hard Rp15,000 spend cap is **not** implemented yet. Exact enabled model IDs and Sakelar pricing must be confirmed before live calls; a 500-token cap is not a currency cap.
 - Test on a non-production deployment before merging.
+
+
+## Budget ledger (Rp17,922 experiment)
+
+Apply migration `0002_ai_budget.sql` to the D1 database before enabling this endpoint. It creates a single shared budget ledger with a fixed initial ceiling of Rp17,922.
+
+Each role also requires two price variables, expressed as whole rupiah per 1,000,000 tokens:
+- `SAKELAR_PRICE_ARCHITECT_INPUT_IDR_PER_M` and `SAKELAR_PRICE_ARCHITECT_OUTPUT_IDR_PER_M`
+- `SAKELAR_PRICE_DEVELOPER_INPUT_IDR_PER_M` and `SAKELAR_PRICE_DEVELOPER_OUTPUT_IDR_PER_M`
+- `SAKELAR_PRICE_REVIEWER_INPUT_IDR_PER_M` and `SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M`
+- `SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M` and `SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M`
+
+If rates are missing or invalid, paid requests are blocked. Before each request, the Worker reserves an estimate using character count plus a 2x safety factor; after the response it settles against provider-reported token usage, or charges the full reservation if usage is absent. Concurrent calls share the same D1 reservation ledger.
+
+**Important limitation:** this is a conservative application-side estimate, not a provider-enforced spending cap. Provider billing can differ from estimated token costs, so keep a separate provider-side balance/budget alert if Sakelar offers one. Do not deploy or make paid calls until the exact account-specific model IDs and prices are verified.

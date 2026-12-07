@@ -14,5 +14,19 @@
       "database_name": "quiz-arena-db",
       "database_id": "3f331570-0f37-4d8d-847f-ee561de4ff26"
     }
-  ]
+  ],
+  "vars": {
+    "SAKELAR_MODEL_ARCHITECT": "openai/gpt-6-luna",
+    "SAKELAR_MODEL_DEVELOPER": "deepseek/deepseek-v4-pro",
+    "SAKELAR_MODEL_REVIEWER": "minimax/minimax-m3",
+    "SAKELAR_MODEL_TESTER": "deepseek/deepseek-v4-flash-0731",
+    "SAKELAR_PRICE_ARCHITECT_INPUT_IDR_PER_M": "720",
+    "SAKELAR_PRICE_ARCHITECT_OUTPUT_IDR_PER_M": "3600",
+    "SAKELAR_PRICE_DEVELOPER_INPUT_IDR_PER_M": "3000",
+    "SAKELAR_PRICE_DEVELOPER_OUTPUT_IDR_PER_M": "6355",
+    "SAKELAR_PRICE_REVIEWER_INPUT_IDR_PER_M": "1800",
+    "SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M": "3600",
+    "SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M": "980",
+    "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M": "1620"
+  }
 }

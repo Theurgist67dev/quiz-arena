@@ -23,7 +23,7 @@ function randomCode(length = 8) {
 }
 async function readJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > 4096) throw new Error("Ukuran data terlalu besar.");
+  if (length > 40000) throw new Error("Ukuran data terlalu besar (maks. 40 KB).");
   try { return await request.json(); }
   catch { throw new Error("Format permintaan tidak valid."); }
 }
@@ -43,14 +43,14 @@ async function authenticatedPlayer(request, env) {
   ).bind(tokenHash).first();
 }
 
-async function callSakelar(env, model, messages) {
+async function callSakelar(env, model, messages, maxTokens = 500) {
   const response = await fetch("https://api.sakelar.ai/v1/chat/completions", {
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.SAKELAR_API_KEY}`,
       "content-type": "application/json"
     },
-    body: JSON.stringify({ model, messages, max_tokens: 500 })
+    body: JSON.stringify({ model, messages, max_tokens: Math.max(100, Math.min(2500, Number(maxTokens) || 500)) })
   });
   let data;
   try { data = await response.json(); }
@@ -320,9 +320,10 @@ async function handleApi(request, env) {
 
     const task = typeof body.task === "string" ? body.task.trim() : "";
     const context = typeof body.context === "string" ? body.context.trim() : "";
-    if (!task || task.length > 2500 || context.length > 1000) {
-      return fail("Tugas wajib diisi (maksimal 2.500 karakter) dan konteks maksimal 1.000 karakter.");
+    if (!task || task.length > 2500 || context.length > 30000) {
+      return fail("Tugas wajib diisi (maks. 2.500 karakter) dan konteks maksimal 30.000 karakter.");
     }
+    const maxTokens = Number.isInteger(body.maxTokens) ? Math.max(100, Math.min(2500, body.maxTokens)) : 500;
     const systemByRole = {
       architect: "Kamu adalah AI software architect. Rancang solusi teknis yang sederhana, aman, dan kompatibel dengan proyek. Jangan mengklaim telah mengubah atau menguji kode.",
       developer: "Kamu adalah AI developer. Berikan patch atau kode yang tepat berdasarkan konteks. Jangan mengklaim perubahan sudah diterapkan.",
@@ -345,10 +346,10 @@ async function handleApi(request, env) {
       return fail("Tarif model belum dikonfigurasi; permintaan berbayar diblokir.", 503);
     }
     // UTF-8 byte length is a conservative upper bound for text-token count.
-    // Reserve for the complete submitted prompt and the full 500-token output cap,
+    // Reserve for the complete submitted prompt and requested output cap,
     // then apply an additional 2x margin before allowing a paid upstream request.
     const estimatedInputTokens = new TextEncoder().encode(systemByRole[role] + userContent).length;
-    const estimatedOutputTokens = 500;
+    const estimatedOutputTokens = maxTokens;
     const reserve = Math.max(1, estimateSakelarCost(estimatedInputTokens, estimatedOutputTokens, inputRate, outputRate) * 2);
     const budget = await reserveAiBudget(env, reserve);
     if (!budget) return fail("Anggaran AI Quiz Arena telah mencapai batas atau sedang terpakai.", 402);
@@ -357,7 +358,7 @@ async function handleApi(request, env) {
       result = await callSakelar(env, model, [
         { role: "system", content: systemByRole[role] },
         { role: "user", content: userContent }
-      ]);
+      ], maxTokens);
     } catch (error) {
       await releaseAiBudget(env, reserve);
       console.error("Sakelar AI request failed:", String(error));

@@ -390,14 +390,21 @@ async function handleApi(request, env) {
       return fail("Data hasil pertandingan tidak valid.");
     }
     const seen = new Set();
+    const placements = new Set();
     for (const result of results) {
       if (!result || typeof result.playerCode !== "string" ||
           !/^[A-Z2-9]{8}$/.test(result.playerCode) ||
           !Number.isInteger(result.score) || result.score < 0 || result.score > 10000000 ||
           !Number.isInteger(result.placement) || result.placement < 1 || result.placement > results.length ||
-          seen.has(result.playerCode)) return fail("Daftar skor pemain tidak valid.");
+          seen.has(result.playerCode) || placements.has(result.placement)) {
+        return fail("Daftar skor pemain tidak valid.");
+      }
       seen.add(result.playerCode);
+      placements.add(result.placement);
     }
+    // Every submitted player must have one unique rank; gaps or duplicate
+    // placements would otherwise create multiple winners or corrupt stats.
+    if (placements.size !== results.length) return fail("Peringkat pemain harus unik dan berurutan.");
     const placeholders = results.map(() => "?").join(",");
     const found = await env.DB.prepare(
       `SELECT id, player_code FROM players WHERE is_active = 1 AND player_code IN (${placeholders})`

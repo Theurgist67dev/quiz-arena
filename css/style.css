@@ -228,6 +228,9 @@ button, input, select, textarea { font: inherit; }
 .answer-grid.player { flex: 1; align-content: stretch; padding: .5rem; }
 .answer-grid.player .answer-tile { cursor: pointer; min-height: 20vh; flex-direction: column; justify-content: center; text-align: center; }
 .answer-grid.player .answer-tile:active { transform: scale(.97); }
+.answer-grid.player .answer-tile.selected { outline: 4px solid #fff; outline-offset: -7px; filter: brightness(1.18); }
+.answer-grid.player #pq-submit { grid-column: 1 / -1; min-height: 54px; cursor: pointer; }
+.answer-grid.player #pq-submit:disabled { opacity: .45; cursor: not-allowed; }
 .answer-grid.player .answer-tile .shape { font-size: 2.4rem; }
 .answer-grid.player .answer-tile .atext { font-size: 1rem; font-weight: 700; }
 

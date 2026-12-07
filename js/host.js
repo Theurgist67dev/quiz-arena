@@ -392,7 +392,11 @@ class HostGame {
   async persistResults(ranked) {
     if (this.resultsSaved) return;
     this.resultsSaved = true;
-    const results = ranked.filter(p => p.playerCode).map((p, index) => ({
+    const uniquePlayers = new Map();
+    for (const p of ranked) {
+      if (p.playerCode && !uniquePlayers.has(p.playerCode)) uniquePlayers.set(p.playerCode, p);
+    }
+    const results = [...uniquePlayers.values()].map((p, index) => ({
       playerCode: p.playerCode,
       score: p.score,
       placement: index + 1,

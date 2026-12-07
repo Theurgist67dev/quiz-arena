@@ -378,6 +378,50 @@ async function handleApi(request, env) {
     return reply({ ok: true, role, ...result, budget: { reservedIdr: reserve, chargedIdr: actualCost, usageReported: Boolean(usage) } });
   }
 
+  if (path === "/api/games/complete" && method === "POST") {
+    const host = await authenticatedPlayer(request, env);
+    if (!host) return fail("Masuk ke profil pemain untuk menyimpan hasil pertandingan.", 401);
+    const body = await readJson(request);
+    const gameId = typeof body.gameId === "string" ? body.gameId : "";
+    const startedAt = typeof body.startedAt === "string" ? body.startedAt : null;
+    const results = Array.isArray(body.results) ? body.results : [];
+    if (!/^[0-9a-f-]{36}$/i.test(gameId) || !startedAt ||
+        !Number.isFinite(Date.parse(startedAt)) || results.length < 1 || results.length > 100) {
+      return fail("Data hasil pertandingan tidak valid.");
+    }
+    const seen = new Set();
+    for (const result of results) {
+      if (!result || typeof result.playerCode !== "string" ||
+          !/^[A-Z2-9]{8}$/.test(result.playerCode) ||
+          !Number.isInteger(result.score) || result.score < 0 || result.score > 10000000 ||
+          !Number.isInteger(result.placement) || result.placement < 1 || result.placement > results.length ||
+          seen.has(result.playerCode)) return fail("Daftar skor pemain tidak valid.");
+      seen.add(result.playerCode);
+    }
+    const placeholders = results.map(() => "?").join(",");
+    const found = await env.DB.prepare(
+      `SELECT id, player_code FROM players WHERE is_active = 1 AND player_code IN (${placeholders})`
+    ).bind(...results.map(x => x.playerCode)).all();
+    const byCode = new Map((found.results || []).map(row => [row.player_code, row.id]));
+    if (byCode.size !== results.length) return fail("Satu atau lebih profil pemain tidak ditemukan.");
+    const statements = [
+      env.DB.prepare(
+        "INSERT INTO games (id, host_player_id, status, started_at, completed_at) VALUES (?, ?, 'completed', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+      ).bind(gameId, host.id, new Date(startedAt).toISOString()),
+      ...results.map(result => env.DB.prepare(
+        "INSERT INTO game_results (game_id, player_id, placement, score, is_winner) VALUES (?, ?, ?, ?, ?)"
+      ).bind(gameId, byCode.get(result.playerCode), result.placement, result.score, result.placement === 1 ? 1 : 0))
+    ];
+    try {
+      await env.DB.batch(statements);
+      return reply({ ok: true, gameId, savedPlayers: results.length }, 201);
+    } catch (error) {
+      if (String(error).includes("UNIQUE")) return fail("Hasil pertandingan ini sudah pernah disimpan.", 409);
+      console.error("Game result persistence failed:", String(error));
+      return fail("Hasil pertandingan gagal disimpan.", 503);
+    }
+  }
+
   if (path === "/api/profile/register" && method === "POST") {
     const body = await readJson(request);
     const name = cleanName(body.name);

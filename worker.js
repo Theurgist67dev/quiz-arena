@@ -132,16 +132,18 @@ async function handleApi(request, env) {
       tester: "Kamu adalah AI software tester. Susun skenario uji konkret, langkah reproduksi, hasil yang diharapkan, dan kriteria lulus/gagal. Jangan mengklaim tes telah dijalankan."
     };
     const userContent = context ? `KONTEKS PROYEK:\n${context}\n\nTUGAS:\n${task}` : task;
-    const priceKeys = {
-      architect: ["SAKELAR_PRICE_ARCHITECT_INPUT_IDR_PER_M", "SAKELAR_PRICE_ARCHITECT_OUTPUT_IDR_PER_M"],
-      developer: ["SAKELAR_PRICE_DEVELOPER_INPUT_IDR_PER_M", "SAKELAR_PRICE_DEVELOPER_OUTPUT_IDR_PER_M"],
-      reviewer: ["SAKELAR_PRICE_REVIEWER_INPUT_IDR_PER_M", "SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M"],
-      tester: ["SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M", "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M"]
-    };
-    const [inputKey, outputKey] = priceKeys[role];
-    const inputRate = Number(env[inputKey]);
-    const outputRate = Number(env[outputKey]);
-    if (!Number.isFinite(inputRate) || inputRate < 0 || !Number.isFinite(outputRate) || outputRate < 0) {
+    // Accept both the canonical *_IDR_PER_M suffix and the earlier
+    // dashboard setup's *_IDR_PER_1M suffix. Both mean rupiah per 1M tokens.
+    function configuredRate(direction) {
+      const prefix = `SAKELAR_PRICE_${role.toUpperCase()}_${direction.toUpperCase()}_IDR_PER_`;
+      const raw = env[prefix + "M"] ?? env[prefix + "1M"];
+      if (raw === undefined || raw === null || String(raw).trim() === "") return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    }
+    const inputRate = configuredRate("input");
+    const outputRate = configuredRate("output");
+    if (inputRate === null || outputRate === null) {
       return fail("Tarif model belum dikonfigurasi; permintaan berbayar diblokir.", 503);
     }
     // UTF-8 byte length is a conservative upper bound for text-token count.

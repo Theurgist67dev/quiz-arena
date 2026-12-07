@@ -144,9 +144,11 @@ async function handleApi(request, env) {
     if (!Number.isFinite(inputRate) || inputRate < 0 || !Number.isFinite(outputRate) || outputRate < 0) {
       return fail("Tarif model belum dikonfigurasi; permintaan berbayar diblokir.", 503);
     }
-    const estimatedInputTokens = systemByRole[role].length + userContent.length;
+    // UTF-8 byte length is a conservative upper bound for text-token count.
+    // Reserve for the complete submitted prompt and the full 500-token output cap,
+    // then apply an additional 2x margin before allowing a paid upstream request.
+    const estimatedInputTokens = new TextEncoder().encode(systemByRole[role] + userContent).length;
     const estimatedOutputTokens = 500;
-    // Character-count estimation plus 2x safety margin; actual provider billing may differ.
     const reserve = Math.max(1, estimateSakelarCost(estimatedInputTokens, estimatedOutputTokens, inputRate, outputRate) * 2);
     const budget = await reserveAiBudget(env, reserve);
     if (!budget) return fail("Anggaran AI Quiz Arena telah mencapai batas atau sedang terpakai.", 402);

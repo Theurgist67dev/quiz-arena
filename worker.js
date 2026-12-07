@@ -66,6 +66,25 @@ async function callSakelar(env, model, messages) {
   return { content: content.trim(), model: data.model || model, usage: data.usage || null };
 }
 
+function aiPrice(env, role, direction) {
+  const key = `SAKELAR_PRICE_${role.toUpperCase()}_${direction.toUpperCase()}_IDR_PER_1M`;
+  const value = Number(env[key]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+async function reserveAiBudget(env, amount) {
+  const result = await env.DB.prepare(
+    "UPDATE ai_budget SET reserved_idr = reserved_idr + ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1 AND spent_idr + reserved_idr + ? <= limit_idr"
+  ).bind(amount, amount).run();
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+async function settleAiBudget(env, reserved, charged) {
+  await env.DB.prepare(
+    "UPDATE ai_budget SET reserved_idr = MAX(0, reserved_idr - ?), spent_idr = spent_idr + ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1"
+  ).bind(reserved, charged).run();
+}
+
 async function handleApi(request, env) {
   if (!env.DB) return fail("Database belum dikonfigurasi.", 503);
   const url = new URL(request.url);
@@ -101,15 +120,49 @@ async function handleApi(request, env) {
       tester: "Kamu adalah AI software tester. Susun skenario uji konkret, langkah reproduksi, hasil yang diharapkan, dan kriteria lulus/gagal. Jangan mengklaim tes telah dijalankan."
     };
     const userContent = context ? `KONTEKS PROYEK:\n${context}\n\nTUGAS:\n${task}` : task;
+    const inputRate = aiPrice(env, role, "input");
+    const outputRate = aiPrice(env, role, "output");
+    if (inputRate === null || outputRate === null) {
+      return fail("Tarif input/output untuk peran ini belum lengkap. Permintaan dihentikan demi keamanan anggaran.", 503);
+    }
+
+    // Reserve conservatively before the paid call. Character count is used as a
+    // deliberately cautious input-token estimate; output is capped at 500 tokens.
+    const inputCharCount = systemByRole[role].length + userContent.length;
+    const reserveIdr = Math.max(1, Math.ceil(
+      (inputCharCount * inputRate + 500 * outputRate) / 1_000_000
+    ));
+    let reserved = false;
     try {
+      reserved = await reserveAiBudget(env, reserveIdr);
+      if (!reserved) return fail("Batas anggaran AI telah tercapai. Tidak ada panggilan ke Sakelar yang dilakukan.", 429);
+
       const result = await callSakelar(env, model, [
         { role: "system", content: systemByRole[role] },
         { role: "user", content: userContent }
       ]);
-      return reply({ ok: true, role, ...result });
+
+      const promptTokens = Number(result.usage?.prompt_tokens ?? result.usage?.input_tokens);
+      const completionTokens = Number(result.usage?.completion_tokens ?? result.usage?.output_tokens);
+      const hasUsage = Number.isFinite(promptTokens) && promptTokens >= 0 &&
+        Number.isFinite(completionTokens) && completionTokens >= 0;
+      const chargedIdr = hasUsage
+        ? Math.max(1, Math.ceil((promptTokens * inputRate + completionTokens * outputRate) / 1_000_000))
+        : reserveIdr;
+      await settleAiBudget(env, reserveIdr, chargedIdr);
+      reserved = false;
+      return reply({ ok: true, role, ...result, budget: {
+        estimatedChargeIdr: chargedIdr,
+        usageBased: hasUsage,
+        reservedIdr: reserveIdr
+      } });
     } catch (error) {
+      if (reserved) {
+        try { await settleAiBudget(env, reserveIdr, 0); }
+        catch (settleError) { console.error("AI budget release failed:", String(settleError)); }
+      }
       console.error("Sakelar AI request failed:", String(error));
-      return fail("Permintaan ke model AI gagal. Tidak ada jawaban yang dapat digunakan.", 502);
+      return fail("Permintaan ke model AI gagal. Reservasi anggaran dilepas jika memungkinkan.", 502);
     }
   }
 

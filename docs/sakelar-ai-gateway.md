@@ -49,7 +49,7 @@ Optional `context` is limited to 1,000 characters. `task` is limited to 2,500 ch
 - Paid calls are not wired to public UI or scheduled automation.
 - Model discovery and budget inspection are admin-only.
 - No provider request is made by adding this code.
-- A hard Rp15,000 spend cap is **not** implemented yet. Exact enabled model IDs and Sakelar pricing must be confirmed before live calls; a 500-token cap is not a currency cap.
+- The D1 ledger applies an application-side ceiling of Rp17,922 across paid agent calls. It is not a provider-enforced cap: minimum debits, cache billing, route/tier differences, or price changes can make the provider's final debit differ. Verify each request against the Sakelar console using its request ID, and use any provider-side spending controls available.
 - Test on a non-production deployment before merging.
 
 

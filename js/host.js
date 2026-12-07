@@ -382,6 +382,9 @@ class HostGame {
     $('#hp-again').onclick = () => {
       for (const p of this.players.values()) { p.score = 0; p.streak = 0; }
       this.qIndex = -1;
+      this.gameId = crypto.randomUUID();
+      this.startedAt = null;
+      this.resultsSaved = false;
       this.renderLobby();
     };
   }

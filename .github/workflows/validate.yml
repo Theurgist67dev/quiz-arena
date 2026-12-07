@@ -18,3 +18,4 @@ jobs:
         run: |
           node --check worker.js
           for file in js/*.js; do node --check "$file"; done
+          node --test

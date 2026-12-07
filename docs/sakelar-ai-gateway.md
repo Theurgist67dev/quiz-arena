@@ -49,3 +49,6 @@ Each role also requires two price variables, expressed as whole rupiah per 1,000
 If rates are missing or invalid, paid requests are blocked. Before each request, the Worker reserves an estimate using character count plus a 2x safety factor; after the response it settles against provider-reported token usage, or charges the full reservation if usage is absent. Concurrent calls share the same D1 reservation ledger.
 
 **Important limitation:** this is a conservative application-side estimate, not a provider-enforced spending cap. Provider billing can differ from estimated token costs, so keep a separate provider-side balance/budget alert if Sakelar offers one. Do not deploy or make paid calls until the exact account-specific model IDs and prices are verified.
+
+
+An admin-only `GET /api/ai/budget` endpoint reports the configured limit, settled spend, active reservations, and estimated available amount. Send the same `Authorization: Bearer <AI_ADMIN_TOKEN>` header. Do not expose this endpoint or token to player clients.

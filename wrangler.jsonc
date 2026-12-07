@@ -3,6 +3,7 @@
   "name": "quiz-arena",
   "main": "worker.js",
   "compatibility_date": "2026-12-05",
+  "triggers": { "crons": ["*/5 * * * *"] },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",

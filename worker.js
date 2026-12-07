@@ -140,22 +140,29 @@ async function handleApi(request, env) {
     const reserve = Math.max(1, estimateSakelarCost(estimatedInputTokens, estimatedOutputTokens, inputRate, outputRate) * 2);
     const budget = await reserveAiBudget(env, reserve);
     if (!budget) return fail("Anggaran AI Quiz Arena telah mencapai batas atau sedang terpakai.", 402);
+    let result;
     try {
-      const result = await callSakelar(env, model, [
+      result = await callSakelar(env, model, [
         { role: "system", content: systemByRole[role] },
         { role: "user", content: userContent }
       ]);
-      const usage = result.usage;
-      const actualCost = usage && Number.isFinite(Number(usage.prompt_tokens)) && Number.isFinite(Number(usage.completion_tokens))
-        ? estimateSakelarCost(Number(usage.prompt_tokens), Number(usage.completion_tokens), inputRate, outputRate)
-        : reserve;
-      await settleAiBudget(env, reserve, actualCost);
-      return reply({ ok: true, role, ...result, budget: { reservedIdr: reserve, chargedIdr: actualCost, usageReported: Boolean(usage) } });
     } catch (error) {
       await releaseAiBudget(env, reserve);
       console.error("Sakelar AI request failed:", String(error));
       return fail("Permintaan ke model AI gagal. Tidak ada jawaban yang dapat digunakan.", 502);
     }
+    const usage = result.usage;
+    const actualCost = usage && Number.isFinite(Number(usage.prompt_tokens)) && Number.isFinite(Number(usage.completion_tokens))
+      ? estimateSakelarCost(Number(usage.prompt_tokens), Number(usage.completion_tokens), inputRate, outputRate)
+      : reserve;
+    try {
+      await settleAiBudget(env, reserve, actualCost);
+    } catch (error) {
+      // Keep the reservation locked if accounting fails; never release a possibly spent amount.
+      console.error("Sakelar AI budget settlement failed:", String(error));
+      return fail("Jawaban diterima, tetapi pencatatan anggaran gagal. Reservasi dipertahankan untuk keamanan.", 503);
+    }
+    return reply({ ok: true, role, ...result, budget: { reservedIdr: reserve, chargedIdr: actualCost, usageReported: Boolean(usage) } });
   }
 
   if (path === "/api/profile/register" && method === "POST") {

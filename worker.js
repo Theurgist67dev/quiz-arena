@@ -93,11 +93,126 @@ async function releaseAiBudget(env, reserved) {
   ).bind(reserved).run();
 }
 
+
+async function runScheduledAiExperiment(env, scheduledTime) {
+  if (!env.DB || !env.SAKELAR_API_KEY || !env.AI_ADMIN_TOKEN) {
+    console.error("AI experiment skipped: required bindings/secrets missing.");
+    return;
+  }
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS ai_experiment_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      scheduled_time TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL,
+      task TEXT NOT NULL,
+      architect TEXT,
+      developer TEXT,
+      reviewer TEXT,
+      tester TEXT,
+      total_charged_idr INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      completed_at TEXT
+    )
+  `).run();
+
+  const runKey = new Date(scheduledTime).toISOString();
+  const task = "Lakukan audit teknis menyeluruh terhadap proyek Quiz Arena. Fokus pada kualitas pengalaman Solo Arena, akurasi penjelasan jawaban, reliabilitas multiplayer, keamanan API, penyimpanan hasil, performa Android, aksesibilitas, dan peluang monetisasi yang tidak merusak pengalaman pemain. Hasil harus konkret, diprioritaskan, dan bisa ditindaklanjuti. Jangan mengklaim telah mengubah atau menjalankan kode.";
+  const created = await env.DB.prepare(
+    "INSERT OR IGNORE INTO ai_experiment_runs (scheduled_time, status, task) VALUES (?, 'running', ?)"
+  ).bind(runKey, task).run();
+  if (!created.meta?.changes) return;
+
+  const roles = [
+    ["architect", "SAKELAR_MODEL_ARCHITECT", "ARCHITECT", "Rancang prioritas perbaikan dan arsitektur solusi. Sertakan alasan, dampak, dan urutan implementasi."],
+    ["developer", "SAKELAR_MODEL_DEVELOPER", "DEVELOPER", "Berdasarkan rancangan arsitek, buat proposal implementasi konkret. Sertakan file yang perlu diubah dan contoh patch/pseudocode yang akurat."],
+    ["reviewer", "SAKELAR_MODEL_REVIEWER", "REVIEWER", "Tinjau rancangan dan proposal developer secara kritis. Temukan risiko, bug potensial, asumsi yang belum terbukti, dan perbaikan."],
+    ["tester", "SAKELAR_MODEL_TESTER", "TESTER", "Buat rencana pengujian yang dapat direproduksi untuk memverifikasi solusi final. Sertakan kriteria lulus/gagal dan kasus tepi."]
+  ];
+  const outputs = {};
+  let totalCharged = 0;
+  let errorMessage = null;
+
+  try {
+    for (const [role, modelEnv, rateRole, instruction] of roles) {
+      const model = env[modelEnv];
+      const inputRateRaw = env[`SAKELAR_PRICE_${rateRole}_INPUT_IDR_PER_M`] ?? env[`SAKELAR_PRICE_${rateRole}_INPUT_IDR_PER_1M`];
+      const outputRateRaw = env[`SAKELAR_PRICE_${rateRole}_OUTPUT_IDR_PER_M`] ?? env[`SAKELAR_PRICE_${rateRole}_OUTPUT_IDR_PER_1M`];
+      const inputRate = Number(inputRateRaw);
+      const outputRate = Number(outputRateRaw);
+      if (!model || !Number.isFinite(inputRate) || !Number.isFinite(outputRate)) {
+        throw new Error(`Konfigurasi model/tarif ${role} belum lengkap.`);
+      }
+
+      const prior = roles.slice(0, roles.findIndex(x => x[0] === role))
+        .map(([r]) => `HASIL ${r.toUpperCase()}:\n${outputs[r] || ""}`).join("\n\n");
+      const system = `Kamu adalah AI ${role}. ${instruction} Jawab dalam Bahasa Indonesia. Gunakan konteks proyek, jangan mengarang fakta file yang tidak tersedia, dan nyatakan asumsi secara eksplisit.`;
+      const user = `TUGAS EKSPERIMEN: ${task}\n\nHASIL TAHAP SEBELUMNYA:\n${prior || "Belum ada."}\n\nBerikan hasil terbaikmu secara terstruktur.`;
+      const estimatedInput = new TextEncoder().encode(system + user).length;
+      const reserve = Math.max(1, estimateSakelarCost(estimatedInput, 500, inputRate, outputRate) * 2);
+      const reservation = await reserveAiBudget(env, reserve);
+      if (!reservation) throw new Error("Batas anggaran aplikasi tercapai; eksperimen dihentikan.");
+
+      let result;
+      try {
+        result = await callSakelar(env, model, [
+          { role: "system", content: system },
+          { role: "user", content: user.slice(0, 7000) }
+        ]);
+      } catch (error) {
+        await releaseAiBudget(env, reserve);
+        throw error;
+      }
+
+      const actual = result.usage &&
+        Number.isFinite(Number(result.usage.prompt_tokens)) &&
+        Number.isFinite(Number(result.usage.completion_tokens))
+          ? estimateSakelarCost(Number(result.usage.prompt_tokens), Number(result.usage.completion_tokens), inputRate, outputRate)
+          : reserve;
+      await settleAiBudget(env, reserve, actual);
+      totalCharged += actual;
+      outputs[role] = result.content;
+
+      await env.DB.prepare(
+        `UPDATE ai_experiment_runs SET ${role} = ?, total_charged_idr = ? WHERE scheduled_time = ?`
+      ).bind(result.content, totalCharged, runKey).run();
+    }
+
+    await env.DB.prepare(
+      "UPDATE ai_experiment_runs SET status = 'completed', completed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE scheduled_time = ?"
+    ).bind(runKey).run();
+  } catch (error) {
+    errorMessage = String(error).slice(0, 500);
+    await env.DB.prepare(
+      "UPDATE ai_experiment_runs SET status = 'stopped', error = ?, total_charged_idr = ?, completed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE scheduled_time = ?"
+    ).bind(errorMessage, totalCharged, runKey).run();
+    console.error("AI experiment stopped:", errorMessage);
+  }
+}
+
 async function handleApi(request, env) {
   if (!env.DB) return fail("Database belum dikonfigurasi.", 503);
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+
+
+  if (path === "/api/ai/experiment/results" && method === "GET") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    try {
+      const rows = await env.DB.prepare(
+        "SELECT id, scheduled_time, status, task, architect, developer, reviewer, tester, total_charged_idr, error, created_at, completed_at FROM ai_experiment_runs ORDER BY id DESC LIMIT 20"
+      ).all();
+      const budget = await env.DB.prepare(
+        "SELECT limit_idr, spent_idr, reserved_idr, MAX(0, limit_idr - spent_idr - reserved_idr) AS available_idr FROM ai_budget WHERE id = 1"
+      ).first();
+      return reply({ ok: true, runs: rows.results || [], budget });
+    } catch {
+      return fail("Hasil eksperimen belum tersedia; jadwal pertama mungkin belum berjalan.", 503);
+    }
+  }
 
   if (path === "/api/ai/models" && method === "GET") {
     const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -380,6 +495,9 @@ async function handleApi(request, env) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runScheduledAiExperiment(env, controller.scheduledTime));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {

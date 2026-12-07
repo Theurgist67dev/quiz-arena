@@ -8,7 +8,8 @@ function setCleanup(fn) { routeCleanup = fn; }
 function route() {
   if (routeCleanup) { try { routeCleanup(); } catch (e) {} routeCleanup = null; }
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h === 'library') renderLibrary();
+  if (h === 'solo') renderSoloPage();
+  else if (h === 'library') renderLibrary();
   else if (h.startsWith('editor/')) renderEditor(h.slice(7));
   else if (h.startsWith('host/')) startHost(h.slice(5));
   else if (h.startsWith('join')) renderJoin(h.split('/')[1] || '');
@@ -48,6 +49,10 @@ function renderJoin(pin) {
 
 document.addEventListener('DOMContentLoaded', () => {
   /* Home */
+  const soloButton = document.querySelector('#home-solo');
+  if (soloButton) soloButton.addEventListener('click', () => { location.hash = 'solo'; });
+  const soloHome = document.querySelector('#solo-home');
+  if (soloHome) soloHome.addEventListener('click', () => { location.hash = ''; });
   const goJoin = () => {
     const pin = $('#home-pin').value.replace(/\D/g, '');
     location.hash = 'join' + (pin ? '/' + pin : '');

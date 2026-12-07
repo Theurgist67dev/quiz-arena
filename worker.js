@@ -43,11 +43,137 @@ async function authenticatedPlayer(request, env) {
   ).bind(tokenHash).first();
 }
 
+async function callSakelar(env, model, messages) {
+  const response = await fetch("https://api.sakelar.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "authorization": `Bearer ${env.SAKELAR_API_KEY}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ model, messages, max_tokens: 500 })
+  });
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error("Respons penyedia AI tidak valid."); }
+  if (!response.ok) {
+    console.error("Sakelar upstream status:", response.status);
+    throw new Error("Penyedia AI sedang gagal memproses permintaan.");
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("Model AI tidak mengembalikan jawaban.");
+  }
+  return { content: content.trim(), model: data.model || model, usage: data.usage || null };
+}
+
+
+function estimateSakelarCost(tokensIn, tokensOut, inputRate, outputRate) {
+  return Math.ceil(((tokensIn * inputRate) + (tokensOut * outputRate)) / 1_000_000);
+}
+async function reserveAiBudget(env, amount) {
+  const row = await env.DB.prepare(
+    "UPDATE ai_budget SET reserved_idr = reserved_idr + ? WHERE id = 1 AND spent_idr + reserved_idr + ? <= limit_idr RETURNING id, limit_idr, spent_idr, reserved_idr"
+  ).bind(amount, amount).first();
+  return row || null;
+}
+async function settleAiBudget(env, reserved, actual) {
+  await env.DB.prepare(
+    "UPDATE ai_budget SET reserved_idr = MAX(0, reserved_idr - ?), spent_idr = spent_idr + ? WHERE id = 1"
+  ).bind(reserved, actual).run();
+}
+async function releaseAiBudget(env, reserved) {
+  await env.DB.prepare(
+    "UPDATE ai_budget SET reserved_idr = MAX(0, reserved_idr - ?) WHERE id = 1"
+  ).bind(reserved).run();
+}
+
 async function handleApi(request, env) {
   if (!env.DB) return fail("Database belum dikonfigurasi.", 503);
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
+
+  if (path === "/api/ai/budget" && method === "GET") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    const budget = await env.DB.prepare(
+      "SELECT limit_idr, spent_idr, reserved_idr, MAX(0, limit_idr - spent_idr - reserved_idr) AS available_idr FROM ai_budget WHERE id = 1"
+    ).first();
+    if (!budget) return fail("Ledger anggaran belum dibuat. Terapkan migrasi 0002_ai_budget.sql.", 503);
+    return reply({ ok: true, budget });
+  }
+
+  if (path === "/api/ai/agent" && method === "POST") {
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
+    if (!env.SAKELAR_API_KEY) return fail("Kunci Sakelar belum dikonfigurasi.", 503);
+
+    const body = await readJson(request);
+    const role = typeof body.role === "string" ? body.role.trim().toLowerCase() : "";
+    const roleEnv = {
+      architect: "SAKELAR_MODEL_ARCHITECT",
+      developer: "SAKELAR_MODEL_DEVELOPER",
+      reviewer: "SAKELAR_MODEL_REVIEWER",
+      tester: "SAKELAR_MODEL_TESTER"
+    };
+    if (!Object.prototype.hasOwnProperty.call(roleEnv, role)) return fail("Peran harus architect, developer, reviewer, atau tester.");
+    const model = env[roleEnv[role]];
+    if (!model) return fail("Model untuk peran ini belum dikonfigurasi.", 503);
+
+    const task = typeof body.task === "string" ? body.task.trim() : "";
+    const context = typeof body.context === "string" ? body.context.trim() : "";
+    if (!task || task.length > 2500 || context.length > 1000) {
+      return fail("Tugas wajib diisi (maksimal 2.500 karakter) dan konteks maksimal 1.000 karakter.");
+    }
+    const systemByRole = {
+      architect: "Kamu adalah AI software architect. Rancang solusi teknis yang sederhana, aman, dan kompatibel dengan proyek. Jangan mengklaim telah mengubah atau menguji kode.",
+      developer: "Kamu adalah AI developer. Berikan patch atau kode yang tepat berdasarkan konteks. Jangan mengklaim perubahan sudah diterapkan.",
+      reviewer: "Kamu adalah AI code reviewer. Cari bug, risiko keamanan, regresi, dan ketidaksesuaian. Prioritaskan temuan yang dapat dibuktikan.",
+      tester: "Kamu adalah AI software tester. Susun skenario uji konkret, langkah reproduksi, hasil yang diharapkan, dan kriteria lulus/gagal. Jangan mengklaim tes telah dijalankan."
+    };
+    const userContent = context ? `KONTEKS PROYEK:\n${context}\n\nTUGAS:\n${task}` : task;
+    const priceKeys = {
+      architect: ["SAKELAR_PRICE_ARCHITECT_INPUT_IDR_PER_M", "SAKELAR_PRICE_ARCHITECT_OUTPUT_IDR_PER_M"],
+      developer: ["SAKELAR_PRICE_DEVELOPER_INPUT_IDR_PER_M", "SAKELAR_PRICE_DEVELOPER_OUTPUT_IDR_PER_M"],
+      reviewer: ["SAKELAR_PRICE_REVIEWER_INPUT_IDR_PER_M", "SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M"],
+      tester: ["SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M", "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M"]
+    };
+    const [inputKey, outputKey] = priceKeys[role];
+    const inputRate = Number(env[inputKey]);
+    const outputRate = Number(env[outputKey]);
+    if (!Number.isFinite(inputRate) || inputRate < 0 || !Number.isFinite(outputRate) || outputRate < 0) {
+      return fail("Tarif model belum dikonfigurasi; permintaan berbayar diblokir.", 503);
+    }
+    const estimatedInputTokens = systemByRole[role].length + userContent.length;
+    const estimatedOutputTokens = 500;
+    // Character-count estimation plus 2x safety margin; actual provider billing may differ.
+    const reserve = Math.max(1, estimateSakelarCost(estimatedInputTokens, estimatedOutputTokens, inputRate, outputRate) * 2);
+    const budget = await reserveAiBudget(env, reserve);
+    if (!budget) return fail("Anggaran AI Quiz Arena telah mencapai batas atau sedang terpakai.", 402);
+    let result;
+    try {
+      result = await callSakelar(env, model, [
+        { role: "system", content: systemByRole[role] },
+        { role: "user", content: userContent }
+      ]);
+    } catch (error) {
+      await releaseAiBudget(env, reserve);
+      console.error("Sakelar AI request failed:", String(error));
+      return fail("Permintaan ke model AI gagal. Tidak ada jawaban yang dapat digunakan.", 502);
+    }
+    const usage = result.usage;
+    const actualCost = usage && Number.isFinite(Number(usage.prompt_tokens)) && Number.isFinite(Number(usage.completion_tokens))
+      ? estimateSakelarCost(Number(usage.prompt_tokens), Number(usage.completion_tokens), inputRate, outputRate)
+      : reserve;
+    try {
+      await settleAiBudget(env, reserve, actualCost);
+    } catch (error) {
+      // Keep the reservation locked if accounting fails; never release a possibly spent amount.
+      console.error("Sakelar AI budget settlement failed:", String(error));
+      return fail("Jawaban diterima, tetapi pencatatan anggaran gagal. Reservasi dipertahankan untuk keamanan.", 503);
+    }
+    return reply({ ok: true, role, ...result, budget: { reservedIdr: reserve, chargedIdr: actualCost, usageReported: Boolean(usage) } });
+  }
 
   if (path === "/api/profile/register" && method === "POST") {
     const body = await readJson(request);

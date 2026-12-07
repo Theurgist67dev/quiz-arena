@@ -43,7 +43,7 @@ function renderSoloPage() {
     if (!quiz) return;
     const valid = quiz.questions.filter(q => q.text && Array.isArray(q.answers) && q.answers.filter(a => a.text && a.text.trim()).length >= 2 && q.answers.some(a => a.correct && a.text && a.text.trim()));
     const count = root.querySelector('#solo-count').value;
-    soloRun = { title:quiz.title, questions:soloShuffle(valid).slice(0,count === 'all' ? valid.length : Number(count)).map(q => ({...q,answers:q.answers.filter(a=>a.text && a.text.trim())})), index:0, score:0, correct:0, selected:[], answered:false, earned:0 };
+    soloRun = { title:quiz.title, questions:soloShuffle(valid).slice(0,count === 'all' ? valid.length : Number(count)).map(q => ({...q,answers:q.answers.filter(a=>a.text && a.text.trim())})), index:0, score:0, correct:0, selected:[], answered:false, earned:0, review:[] };
     renderSoloQuestion();
   };
 }
@@ -63,6 +63,13 @@ function renderSoloQuestion() {
     const exact=correct.length===run.selected.length && correct.every(i=>run.selected.includes(i));
     const earned=exact?10:0;
     run.score += exact?100:0; run.correct += exact?1:0; run.earned += earned;
+    run.review.push({
+      question: q.text,
+      selected: run.selected.map(i => q.answers[i]?.text).filter(Boolean),
+      correctAnswers: correct.map(i => q.answers[i]?.text).filter(Boolean),
+      explanation: q.explanation || '',
+      isCorrect: exact
+    });
     if(earned){soloSetXp(soloXp()+earned);}
     [...options.children].forEach((b,i)=>{b.disabled=true;b.classList.remove('selected');if(correct.includes(i))b.classList.add('correct');else if(run.selected.includes(i))b.classList.add('wrong');});
     const feedback=root.querySelector('#solo-feedback');
@@ -78,7 +85,16 @@ function renderSoloResult() {
   const root=document.querySelector('#solo-content'), run=soloRun;
   if(!root || !run)return;
   const total=run.questions.length, percent=total?Math.round(run.correct/total*100):0;
-  root.innerHTML='<div class="solo-card solo-empty"><div style="font-size:3rem">🏆</div><h2>Latihan selesai!</h2><p class="muted">'+esc(run.title)+'</p><h1>'+run.score+' poin</h1><p>'+run.correct+' dari '+total+' jawaban benar ('+percent+'%)</p><p class="muted">XP diperoleh: +'+run.earned+' · Total XP: '+soloXp()+'</p><div class="solo-actions"><button class="btn primary" id="solo-again">Latihan lagi</button><button class="btn" id="solo-back">Pilih kuis lain</button></div></div>';
+  const reviewHtml = run.review.map((item, i) => `
+    <details class="solo-review-item">
+      <summary><span>${item.isCorrect ? '✅' : '❌'} Soal ${i + 1}: ${esc(item.question)}</span></summary>
+      <div class="solo-review-body">
+        <p><strong>Jawabanmu:</strong> ${esc(item.selected.join(', ') || 'Tidak dijawab')}</p>
+        <p><strong>Jawaban benar:</strong> ${esc(item.correctAnswers.join(', '))}</p>
+        <p><strong>Pembahasan:</strong> ${esc(item.explanation || 'Belum ada pembahasan untuk soal ini.')}</p>
+      </div>
+    </details>`).join('');
+  root.innerHTML='<div class="solo-card solo-empty"><div style="font-size:3rem">🏆</div><h2>Latihan selesai!</h2><p class="muted">'+esc(run.title)+'</p><h1>'+run.score+' poin</h1><p>'+run.correct+' dari '+total+' jawaban benar ('+percent+'%)</p><p class="muted">XP diperoleh: +'+run.earned+' · Total XP: '+soloXp()+'</p><div class="solo-actions"><button class="btn primary" id="solo-again">Latihan lagi</button><button class="btn" id="solo-back">Pilih kuis lain</button></div></div><div class="solo-card solo-review"><h2>📚 Ulasan jawaban</h2><p class="muted">Buka setiap soal untuk melihat jawabanmu, kunci jawaban, dan pembahasannya.</p>'+reviewHtml+'</div>';
   root.querySelector('#solo-again').onclick=()=>{renderSoloPage();};
   root.querySelector('#solo-back').onclick=()=>{soloRun=null;renderSoloPage();};
 }

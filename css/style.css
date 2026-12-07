@@ -910,3 +910,32 @@ button, input, select, textarea { max-width: 100%; }
 .solo-actions .btn { flex:1; min-width:130px; }
 .solo-empty { text-align:center; padding:2rem 1rem; }
 @media(max-width:520px){.solo-options{grid-template-columns:1fr}.solo-option{min-height:54px}}
+
+
+/* ---------- solo answer review ---------- */
+.solo-review { margin-top: 1rem; }
+.solo-review h2 { margin-top: 0; }
+.solo-review-item {
+  margin-top: .65rem;
+  border: 1px solid #e3dfeb;
+  border-radius: 11px;
+  background: #fff;
+  overflow: hidden;
+}
+.solo-review-item summary {
+  padding: .9rem 1rem;
+  cursor: pointer;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.solo-review-item summary:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -3px;
+}
+.solo-review-body {
+  padding: 0 1rem .85rem;
+  color: var(--ink);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.solo-review-body p { margin: .45rem 0; }

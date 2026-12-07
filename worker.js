@@ -199,7 +199,7 @@ async function handleApi(request, env) {
 
 
   if (path === "/api/ai/experiment/results" && method === "GET") {
-    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
     try {
       const rows = await env.DB.prepare(

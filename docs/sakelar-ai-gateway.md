@@ -2,7 +2,10 @@
 
 The Worker exposes a protected server-side endpoint for four AI roles: `architect`, `developer`, `reviewer`, and `tester`.
 
-Endpoint: `POST /api/ai/agent`
+Admin endpoints:
+- `GET /api/ai/models` — reads the exact model IDs enabled for the configured Sakelar API key; this is a catalogue lookup, not an inference request.
+- `GET /api/ai/budget` — reports the shared budget ledger.
+- `POST /api/ai/agent` — runs one selected AI role.
 
 ## Required Cloudflare Worker secrets / variables
 
@@ -14,6 +17,19 @@ Endpoint: `POST /api/ai/agent`
 - Variable `SAKELAR_MODEL_TESTER`: exact model identifier enabled by the Sakelar account.
 
 Never put API keys or admin tokens in frontend JavaScript, Git, or `wrangler.jsonc`.
+
+## Discover the account's exact model IDs
+
+After deployment and secret setup, call the admin-only catalogue endpoint:
+
+```sh
+curl "https://YOUR-WORKER-DOMAIN/api/ai/models" \
+  -H "Authorization: Bearer YOUR_AI_ADMIN_TOKEN"
+```
+
+Use only IDs returned by this account-specific endpoint for the four `SAKELAR_MODEL_*` variables. The public pricing catalogue is not a substitute for account availability. This endpoint performs `GET /v1/models`; it does not call a paid model.
+
+The agent response includes Sakelar's `x-request-id` when supplied, so usage can be reconciled against the provider console. Keep the request ID with the returned usage and estimated ledger charge.
 
 ## Example request
 
@@ -30,7 +46,8 @@ Optional `context` is limited to 1,000 characters. `task` is limited to 2,500 ch
 
 - The endpoint is server-side; the Sakelar key is never returned to the browser.
 - Calls require the separate `AI_ADMIN_TOKEN`; ordinary players cannot invoke paid models.
-- The endpoint is not wired to public UI or scheduled automation.
+- Paid calls are not wired to public UI or scheduled automation.
+- Model discovery and budget inspection are admin-only.
 - No provider request is made by adding this code.
 - A hard Rp15,000 spend cap is **not** implemented yet. Exact enabled model IDs and Sakelar pricing must be confirmed before live calls; a 500-token cap is not a currency cap.
 - Test on a non-production deployment before merging.

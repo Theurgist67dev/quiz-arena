@@ -45,6 +45,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
 <button id="run">Jalankan tugas (berbayar)</button>
 <pre id="result">Jawaban AI akan tampil di sini.</pre>
 </section>
+<section class="card">
+<h2>Hasil eksperimen otomatis</h2>
+<p class="muted">Membaca hasil empat agen dari D1. Tidak memanggil model dan tidak menambah biaya API.</p>
+<button class="secondary" id="load-experiments">Muat hasil eksperimen</button>
+<pre id="experiment-results">Belum dimuat.</pre>
+</section>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -67,6 +73,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
       show("diagnostics",{modelCount:models.count,models:models.models,budget:budget.budget});
     } catch (e) { show("status","Pemeriksaan gagal: "+e.message); }
     finally { $("check").disabled = false; }
+  });
+  $("load-experiments").addEventListener("click", async () => {
+    token = $("token").value.trim();
+    if (!token) { show("experiment-results","Masukkan AI Admin Token terlebih dahulu."); return; }
+    $("load-experiments").disabled = true;
+    show("experiment-results","Mengambil hasil dari D1…");
+    try {
+      const data = await api("/api/ai/experiment/results");
+      show("experiment-results",data);
+    } catch (e) { show("experiment-results","Belum dapat membaca hasil: "+e.message); }
+    finally { $("load-experiments").disabled = false; }
   });
   $("run").addEventListener("click", async () => {
     token = $("token").value.trim();

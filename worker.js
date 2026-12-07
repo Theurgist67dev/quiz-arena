@@ -385,8 +385,12 @@ async function handleApi(request, env) {
     const gameId = typeof body.gameId === "string" ? body.gameId : "";
     const startedAt = typeof body.startedAt === "string" ? body.startedAt : null;
     const results = Array.isArray(body.results) ? body.results : [];
+    const startedAtMs = startedAt ? Date.parse(startedAt) : NaN;
+    const nowMs = Date.now();
     if (!/^[0-9a-f-]{36}$/i.test(gameId) || !startedAt ||
-        !Number.isFinite(Date.parse(startedAt)) || results.length < 1 || results.length > 100) {
+        !Number.isFinite(startedAtMs) || startedAtMs > nowMs + 5 * 60 * 1000 ||
+        startedAtMs < nowMs - 7 * 24 * 60 * 60 * 1000 ||
+        results.length < 1 || results.length > 100) {
       return fail("Data hasil pertandingan tidak valid.");
     }
     const seen = new Set();
@@ -402,9 +406,12 @@ async function handleApi(request, env) {
       seen.add(result.playerCode);
       placements.add(result.placement);
     }
-    // Every submitted player must have one unique rank; gaps or duplicate
-    // placements would otherwise create multiple winners or corrupt stats.
-    if (placements.size !== results.length) return fail("Peringkat pemain harus unik dan berurutan.");
+    // Require a complete 1..N ranking: leaderboard stats assume exactly one
+    // winner and no missing placement values.
+    if (placements.size !== results.length ||
+        Array.from({ length: results.length }, (_, i) => i + 1).some(rank => !placements.has(rank))) {
+      return fail("Peringkat pemain harus unik dan berurutan.");
+    }
     const placeholders = results.map(() => "?").join(",");
     const found = await env.DB.prepare(
       `SELECT id, player_code FROM players WHERE is_active = 1 AND player_code IN (${placeholders})`

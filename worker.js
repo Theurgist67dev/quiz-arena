@@ -149,8 +149,10 @@ async function handleApi(request, env) {
       const chargedIdr = hasUsage
         ? Math.max(1, Math.ceil((promptTokens * inputRate + completionTokens * outputRate) / 1_000_000))
         : reserveIdr;
-      await settleAiBudget(env, reserveIdr, chargedIdr);
+      // If settlement fails, leave the reservation in place rather than
+      // accidentally releasing budget after a provider call has already cost money.
       reserved = false;
+      await settleAiBudget(env, reserveIdr, chargedIdr);
       return reply({ ok: true, role, ...result, budget: {
         estimatedChargeIdr: chargedIdr,
         usageBased: hasUsage,

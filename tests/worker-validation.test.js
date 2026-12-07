@@ -31,7 +31,7 @@ test("rejects duplicate placements", () => {
 test("rejects missing rank positions", () => {
   const body = structuredClone(valid);
   body.results[1].placement = 3;
-  assert.equal(validateGameCompletionPayload(body, NOW), "Peringkat pemain harus unik dan berurutan.");
+  assert.equal(validateGameCompletionPayload(body, NOW), "Daftar skor pemain tidak valid.");
 });
 
 test("rejects future match start times", () => {

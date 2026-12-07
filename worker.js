@@ -1,3 +1,34 @@
+export function validateGameCompletionPayload(body, nowMs = Date.now()) {
+  const gameId = typeof body?.gameId === "string" ? body.gameId : "";
+  const startedAt = typeof body?.startedAt === "string" ? body.startedAt : null;
+  const results = Array.isArray(body?.results) ? body.results : [];
+  const startedAtMs = startedAt ? Date.parse(startedAt) : NaN;
+  if (!/^[0-9a-f-]{36}$/i.test(gameId) || !startedAt ||
+      !Number.isFinite(startedAtMs) || startedAtMs > nowMs + 5 * 60 * 1000 ||
+      startedAtMs < nowMs - 7 * 24 * 60 * 60 * 1000 ||
+      results.length < 1 || results.length > 100) {
+    return "Data hasil pertandingan tidak valid.";
+  }
+  const seen = new Set();
+  const placements = new Set();
+  for (const result of results) {
+    if (!result || typeof result.playerCode !== "string" ||
+        !/^[A-Z2-9]{8}$/.test(result.playerCode) ||
+        !Number.isInteger(result.score) || result.score < 0 || result.score > 10000000 ||
+        !Number.isInteger(result.placement) || result.placement < 1 || result.placement > results.length ||
+        seen.has(result.playerCode) || placements.has(result.placement)) {
+      return "Daftar skor pemain tidak valid.";
+    }
+    seen.add(result.playerCode);
+    placements.add(result.placement);
+  }
+  if (placements.size !== results.length ||
+      Array.from({ length: results.length }, (_, i) => i + 1).some(rank => !placements.has(rank))) {
+    return "Peringkat pemain harus unik dan berurutan.";
+  }
+  return null;
+}
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const AVATARS = new Set(Array.from({ length: 12 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`));
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -382,36 +413,11 @@ async function handleApi(request, env) {
     const host = await authenticatedPlayer(request, env);
     if (!host) return fail("Masuk ke profil pemain untuk menyimpan hasil pertandingan.", 401);
     const body = await readJson(request);
-    const gameId = typeof body.gameId === "string" ? body.gameId : "";
-    const startedAt = typeof body.startedAt === "string" ? body.startedAt : null;
-    const results = Array.isArray(body.results) ? body.results : [];
-    const startedAtMs = startedAt ? Date.parse(startedAt) : NaN;
-    const nowMs = Date.now();
-    if (!/^[0-9a-f-]{36}$/i.test(gameId) || !startedAt ||
-        !Number.isFinite(startedAtMs) || startedAtMs > nowMs + 5 * 60 * 1000 ||
-        startedAtMs < nowMs - 7 * 24 * 60 * 60 * 1000 ||
-        results.length < 1 || results.length > 100) {
-      return fail("Data hasil pertandingan tidak valid.");
-    }
-    const seen = new Set();
-    const placements = new Set();
-    for (const result of results) {
-      if (!result || typeof result.playerCode !== "string" ||
-          !/^[A-Z2-9]{8}$/.test(result.playerCode) ||
-          !Number.isInteger(result.score) || result.score < 0 || result.score > 10000000 ||
-          !Number.isInteger(result.placement) || result.placement < 1 || result.placement > results.length ||
-          seen.has(result.playerCode) || placements.has(result.placement)) {
-        return fail("Daftar skor pemain tidak valid.");
-      }
-      seen.add(result.playerCode);
-      placements.add(result.placement);
-    }
-    // Require a complete 1..N ranking: leaderboard stats assume exactly one
-    // winner and no missing placement values.
-    if (placements.size !== results.length ||
-        Array.from({ length: results.length }, (_, i) => i + 1).some(rank => !placements.has(rank))) {
-      return fail("Peringkat pemain harus unik dan berurutan.");
-    }
+    const validationError = validateGameCompletionPayload(body);
+    if (validationError) return fail(validationError);
+    const gameId = body.gameId;
+    const startedAt = body.startedAt;
+    const results = body.results;
     const placeholders = results.map(() => "?").join(",");
     const found = await env.DB.prepare(
       `SELECT id, player_code FROM players WHERE is_active = 1 AND player_code IN (${placeholders})`

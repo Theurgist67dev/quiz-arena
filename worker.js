@@ -94,7 +94,7 @@ async function handleApi(request, env) {
   const method = request.method;
 
   if (path === "/api/ai/budget" && method === "GET") {
-    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    const suppliedToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!env.AI_ADMIN_TOKEN || suppliedToken !== env.AI_ADMIN_TOKEN) return fail("Akses AI tidak diizinkan.", 401);
     const budget = await env.DB.prepare(
       "SELECT limit_idr, spent_idr, reserved_idr, MAX(0, limit_idr - spent_idr - reserved_idr) AS available_idr FROM ai_budget WHERE id = 1"

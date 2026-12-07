@@ -49,6 +49,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
 <h2>Hasil eksperimen otomatis</h2>
 <p class="muted">Membaca hasil empat agen dari D1. Tidak memanggil model dan tidak menambah biaya API.</p>
 <button class="secondary" id="load-experiments">Muat hasil eksperimen</button>
+<button id="share-experiments">Buat tautan untuk ChatGPT</button>
+<p class="muted">Tautan berlaku 24 jam. Siapa pun yang memiliki tautan dapat membaca hasil eksperimen tersebut, jadi bagikan hanya di percakapan ini.</p>
+<pre id="share-link">Tautan belum dibuat.</pre>
 <pre id="experiment-results">Belum dimuat.</pre>
 </section>
 <script>
@@ -73,6 +76,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
       show("diagnostics",{modelCount:models.count,models:models.models,budget:budget.budget});
     } catch (e) { show("status","Pemeriksaan gagal: "+e.message); }
     finally { $("check").disabled = false; }
+  });
+  $("share-experiments").addEventListener("click", async () => {
+    token = $("token").value.trim();
+    if (!token) { show("share-link","Masukkan AI Admin Token terlebih dahulu."); return; }
+    $("share-experiments").disabled = true;
+    show("share-link","Membuat tautan aman…");
+    try {
+      const data = await api("/api/ai/experiment/share",{method:"POST"});
+      show("share-link",data.url + "\\nBerlaku 24 jam. Kirim tautan ini ke ChatGPT.");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try { await navigator.clipboard.writeText(data.url); } catch (_) {}
+      }
+    } catch (e) { show("share-link","Gagal membuat tautan: "+e.message); }
+    finally { $("share-experiments").disabled = false; }
   });
   $("load-experiments").addEventListener("click", async () => {
     token = $("token").value.trim();

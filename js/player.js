@@ -80,7 +80,7 @@ function playerOnMessage(d) {
     case 'q': {
       player.qIndex = d.i;
       player.selectedAnswers = new Set();
-      $('#pq-progress').textContent = `${d.i + 1} / ${d.n}`;
+      $('#pq-progress').textContent = `Pertanyaan ${d.i + 1}/${d.n} · Pilih semua jawaban benar, lalu kirim`;
       $('#pq-text').textContent = d.text;
       $('#pq-grid').innerHTML = d.answers.map((a, k) => `
         <button type="button" class="answer-tile c${k}" data-c="${k}" aria-pressed="false">

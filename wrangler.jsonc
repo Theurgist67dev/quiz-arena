@@ -30,6 +30,7 @@
     "SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M": "980",
     "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M": "1620"
   },
+  // Isolated D1 + role variables for Cloudflare Worker Preview builds.
   "previews": {
     "vars": {
       "SAKELAR_MODEL_ARCHITECT": "openai/gpt-6-luna",

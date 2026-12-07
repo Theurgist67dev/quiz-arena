@@ -31,6 +31,9 @@ class HostGame {
     this.revealTimer = null;
     this.idTries = 0;
     this.destroyed = false;
+    this.gameId = crypto.randomUUID();
+    this.startedAt = null;
+    this.resultsSaved = false;
   }
 
   /* ---------- room / connections ---------- */
@@ -208,6 +211,7 @@ class HostGame {
     /* players who joined during the lobby are eligible immediately */
     if (i === 0) for (const p of this.players.values()) p.joinedAtQ = -1;
 
+    if (i === 0) this.startedAt = new Date().toISOString();
     this.qStartedAt = Date.now();
     this.broadcast({
       t: 'q', i, n: this.quiz.questions.length,
@@ -355,6 +359,7 @@ class HostGame {
   showPodium() {
     this.phase = 'end';
     const ranked = this.ranking();
+    this.persistResults(ranked);
     for (const p of ranked) {
       if (p.conn.open) p.conn.send({
         t: 'end', rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score, players: ranked.map(x => ({ name: x.name, score: x.score })),
@@ -379,6 +384,27 @@ class HostGame {
       this.qIndex = -1;
       this.renderLobby();
     };
+  }
+
+  async persistResults(ranked) {
+    if (this.resultsSaved) return;
+    this.resultsSaved = true;
+    const results = ranked.filter(p => p.playerCode).map((p, index) => ({
+      playerCode: p.playerCode,
+      score: p.score,
+      placement: index + 1,
+    }));
+    if (!results.length || !this.startedAt) return;
+    try {
+      await authenticatedRequest('games/complete', 'POST', {
+        gameId: this.gameId,
+        startedAt: this.startedAt,
+        results,
+      });
+      showToast('Hasil pertandingan tersimpan ke leaderboard.', 'success');
+    } catch (error) {
+      showToast('Pertandingan selesai, tetapi hasil belum tersimpan: ' + error.message, 'error');
+    }
   }
 
   destroy() {

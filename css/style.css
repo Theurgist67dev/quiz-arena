@@ -891,3 +891,22 @@ button, input, select, textarea { max-width: 100%; }
   #view-editor .q-main-head > div { display: flex; gap: .25rem; }
   #view-editor .ans-row .btn { min-width: 34px; }
 }
+
+
+/* ---------- solo arena ---------- */
+.solo-shell { max-width: 760px; margin: 0 auto; }
+.solo-card { background:#fff; border-radius:14px; padding:clamp(1rem,4vw,2rem); box-shadow:0 4px 18px rgba(0,0,0,.09); }
+.solo-meta { display:flex; justify-content:space-between; gap:.6rem; flex-wrap:wrap; color:#666; font-size:.85rem; margin-bottom:1rem; }
+.solo-progress { height:9px; background:#e8e5ef; border-radius:99px; overflow:hidden; margin:1rem 0 1.4rem; }
+.solo-progress > span { display:block; height:100%; background:var(--purple); transition:width .2s; }
+.solo-question { font-size:clamp(1.2rem,4vw,1.8rem); line-height:1.4; margin-bottom:1.2rem; }
+.solo-options { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+.solo-option { min-height:62px; padding:.8rem; border:2px solid #dedbe7; border-radius:10px; background:#fff; text-align:left; cursor:pointer; font-weight:700; color:var(--ink); }
+.solo-option.selected { border-color:var(--purple); background:#f1eaff; }
+.solo-option.correct { border-color:#26890c; background:#eaf8e5; }
+.solo-option.wrong { border-color:#e21b3c; background:#fff0f2; }
+.solo-feedback { margin-top:1rem; padding:1rem; border-radius:10px; background:#f3f1f7; line-height:1.6; }
+.solo-actions { display:flex; gap:.7rem; flex-wrap:wrap; margin-top:1.2rem; }
+.solo-actions .btn { flex:1; min-width:130px; }
+.solo-empty { text-align:center; padding:2rem 1rem; }
+@media(max-width:520px){.solo-options{grid-template-columns:1fr}.solo-option{min-height:54px}}

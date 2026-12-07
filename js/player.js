@@ -79,6 +79,7 @@ function playerOnMessage(d) {
 
     case 'q': {
       player.qIndex = d.i;
+      player.selectedAnswers = new Set();
       $('#pq-progress').textContent = `${d.i + 1} / ${d.n}`;
       $('#pq-text').textContent = d.text;
       $('#pq-grid').innerHTML = d.answers.map((a, k) => `

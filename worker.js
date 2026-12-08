@@ -1,3 +1,21 @@
+export function validatePlayerGameResultPayload(body, nowMs = Date.now()) {
+  const gameId = typeof body?.gameId === "string" ? body.gameId : "";
+  const startedAt = typeof body?.startedAt === "string" ? body.startedAt : null;
+  const startedAtMs = startedAt ? Date.parse(startedAt) : NaN;
+  const total = body?.total;
+  const placement = body?.placement;
+  const score = body?.score;
+  if (!/^[0-9a-f-]{36}$/i.test(gameId) || !startedAt ||
+      !Number.isFinite(startedAtMs) || startedAtMs > nowMs + 5 * 60 * 1000 ||
+      startedAtMs < nowMs - 7 * 24 * 60 * 60 * 1000 ||
+      !Number.isInteger(total) || total < 1 || total > 100 ||
+      !Number.isInteger(placement) || placement < 1 || placement > total ||
+      !Number.isInteger(score) || score < 0 || score > 10000000) {
+    return "Data hasil pertandingan tidak valid.";
+  }
+  return null;
+}
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const AVATARS = new Set(Array.from({ length: 12 }, (_, i) => `avatar-${String(i + 1).padStart(2, "0")}`));
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -23,7 +41,7 @@ function randomCode(length = 8) {
 }
 async function readJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > 4096) throw new Error("Ukuran data terlalu besar.");
+  if (length > 40000) throw new Error("Ukuran data terlalu besar (maks. 40 KB).");
   try { return await request.json(); }
   catch { throw new Error("Format permintaan tidak valid."); }
 }
@@ -43,14 +61,14 @@ async function authenticatedPlayer(request, env) {
   ).bind(tokenHash).first();
 }
 
-async function callSakelar(env, model, messages) {
+async function callSakelar(env, model, messages, maxTokens = 500) {
   const response = await fetch("https://api.sakelar.ai/v1/chat/completions", {
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.SAKELAR_API_KEY}`,
       "content-type": "application/json"
     },
-    body: JSON.stringify({ model, messages, max_tokens: 500 })
+    body: JSON.stringify({ model, messages, max_tokens: Math.max(100, Math.min(2500, Number(maxTokens) || 500)) })
   });
   let data;
   try { data = await response.json(); }
@@ -320,9 +338,10 @@ async function handleApi(request, env) {
 
     const task = typeof body.task === "string" ? body.task.trim() : "";
     const context = typeof body.context === "string" ? body.context.trim() : "";
-    if (!task || task.length > 2500 || context.length > 1000) {
-      return fail("Tugas wajib diisi (maksimal 2.500 karakter) dan konteks maksimal 1.000 karakter.");
+    if (!task || task.length > 2500 || context.length > 30000) {
+      return fail("Tugas wajib diisi (maks. 2.500 karakter) dan konteks maksimal 30.000 karakter.");
     }
+    const maxTokens = Number.isInteger(body.maxTokens) ? Math.max(100, Math.min(2500, body.maxTokens)) : 500;
     const systemByRole = {
       architect: "Kamu adalah AI software architect. Rancang solusi teknis yang sederhana, aman, dan kompatibel dengan proyek. Jangan mengklaim telah mengubah atau menguji kode.",
       developer: "Kamu adalah AI developer. Berikan patch atau kode yang tepat berdasarkan konteks. Jangan mengklaim perubahan sudah diterapkan.",
@@ -345,10 +364,10 @@ async function handleApi(request, env) {
       return fail("Tarif model belum dikonfigurasi; permintaan berbayar diblokir.", 503);
     }
     // UTF-8 byte length is a conservative upper bound for text-token count.
-    // Reserve for the complete submitted prompt and the full 500-token output cap,
+    // Reserve for the complete submitted prompt and requested output cap,
     // then apply an additional 2x margin before allowing a paid upstream request.
     const estimatedInputTokens = new TextEncoder().encode(systemByRole[role] + userContent).length;
-    const estimatedOutputTokens = 500;
+    const estimatedOutputTokens = maxTokens;
     const reserve = Math.max(1, estimateSakelarCost(estimatedInputTokens, estimatedOutputTokens, inputRate, outputRate) * 2);
     const budget = await reserveAiBudget(env, reserve);
     if (!budget) return fail("Anggaran AI Quiz Arena telah mencapai batas atau sedang terpakai.", 402);
@@ -357,7 +376,7 @@ async function handleApi(request, env) {
       result = await callSakelar(env, model, [
         { role: "system", content: systemByRole[role] },
         { role: "user", content: userContent }
-      ]);
+      ], maxTokens);
     } catch (error) {
       await releaseAiBudget(env, reserve);
       console.error("Sakelar AI request failed:", String(error));
@@ -375,6 +394,41 @@ async function handleApi(request, env) {
       return fail("Jawaban diterima, tetapi pencatatan anggaran gagal. Reservasi dipertahankan untuk keamanan.", 503);
     }
     return reply({ ok: true, role, ...result, budget: { reservedIdr: reserve, chargedIdr: actualCost, usageReported: Boolean(usage) } });
+  }
+
+  if (path === "/api/games/complete" && method === "POST") {
+    const player = await authenticatedPlayer(request, env);
+    if (!player) return fail("Masuk ke profil pemain untuk menyimpan hasil pertandingan.", 401);
+    const body = await readJson(request);
+    const validationError = validatePlayerGameResultPayload(body);
+    if (validationError) return fail(validationError);
+
+    const gameId = body.gameId;
+    const startedAt = new Date(body.startedAt).toISOString();
+    try {
+      // Every signed-in participant may submit only their own result.
+      // The first participant creates the shared match row; later submissions reuse it.
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO games (id, host_player_id, status, started_at, completed_at) VALUES (?, ?, 'completed', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+      ).bind(gameId, player.id, startedAt).run();
+
+      const game = await env.DB.prepare(
+        "SELECT id, started_at FROM games WHERE id = ? AND status = 'completed'"
+      ).bind(gameId).first();
+      if (!game || game.started_at !== startedAt) {
+        return fail("Identitas pertandingan tidak cocok.", 409);
+      }
+
+      await env.DB.prepare(
+        "INSERT INTO game_results (game_id, player_id, placement, score, is_winner) VALUES (?, ?, ?, ?, ?)"
+      ).bind(gameId, player.id, body.placement, body.score, body.placement === 1 ? 1 : 0).run();
+
+      return reply({ ok: true, gameId, savedPlayer: player.player_code }, 201);
+    } catch (error) {
+      if (String(error).includes("UNIQUE")) return fail("Hasil pertandinganmu sudah pernah disimpan.", 409);
+      console.error("Game result persistence failed:", String(error));
+      return fail("Hasil pertandingan gagal disimpan.", 503);
+    }
   }
 
   if (path === "/api/profile/register" && method === "POST") {

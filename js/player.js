@@ -4,7 +4,7 @@
    into a Kahoot-style controller. */
 
 const player = {
-  peer: null, conn: null, name: '', qIndex: 0, ticker: null, gameOver: false,
+  peer: null, conn: null, name: '', qIndex: 0, ticker: null, gameOver: false, selectedAnswers: new Set(), savedGames: new Set(),
 };
 
 function playerShowJoinForm(pin) {
@@ -79,12 +79,13 @@ function playerOnMessage(d) {
 
     case 'q': {
       player.qIndex = d.i;
-      $('#pq-progress').textContent = `${d.i + 1} / ${d.n}`;
+      player.selectedAnswers = new Set();
+      $('#pq-progress').textContent = `Pertanyaan ${d.i + 1}/${d.n} · Pilih semua jawaban benar, lalu kirim`;
       $('#pq-text').textContent = d.text;
       $('#pq-grid').innerHTML = d.answers.map((a, k) => `
-        <button class="answer-tile c${k}" data-c="${k}">
+        <button type="button" class="answer-tile c${k}" data-c="${k}" aria-pressed="false">
           <span class="shape">${SHAPES[k]}</span><span class="atext">${esc(a)}</span>
-        </button>`).join('');
+        </button>`).join('') + '<button type="button" id="pq-submit" class="btn primary big full" disabled>Kirim jawaban</button>';
       const endAt = Date.now() + d.secs * 1000;
       clearInterval(player.ticker);
       const tick = () => {
@@ -143,6 +144,17 @@ function playerOnMessage(d) {
 
     case 'end': {
       player.gameOver = true;
+      if (d.gameId && d.startedAt && !player.savedGames.has(d.gameId)) {
+        player.savedGames.add(d.gameId);
+        authenticatedRequest('games/complete', 'POST', {
+          gameId: d.gameId, startedAt: d.startedAt, total: d.total,
+          placement: d.rank, score: d.score,
+        }).then(() => showToast('Hasil pertandinganmu tersimpan.', 'success'))
+          .catch(error => {
+            player.savedGames.delete(d.gameId);
+            showToast('Hasil belum tersimpan: ' + error.message, 'error');
+          });
+      }
       $('#pe-rank').textContent = `Peringkat ${ordinal(d.rank)}, ${player.name}!`;
       $('#pe-score').textContent = `Skor akhir: ${d.score} poin`;
       const ranked = d.players || [];
@@ -178,9 +190,27 @@ function initPlayerEvents() {
   $('#pb-next').addEventListener('click', () => {});
 
   $('#pq-grid').addEventListener('click', e => {
+    const submit = e.target.closest('#pq-submit');
+    if (submit) {
+      if (!player.conn || !player.conn.open || player.selectedAnswers.size === 0) return;
+      player.conn.send({ t: 'a', i: player.qIndex, c: [...player.selectedAnswers] });
+      submit.disabled = true;
+      showSub('view-play', 'play-answered');
+      return;
+    }
     const btn = e.target.closest('button[data-c]');
     if (!btn || !player.conn || !player.conn.open) return;
-    player.conn.send({ t: 'a', i: player.qIndex, c: +btn.dataset.c });
-    showSub('view-play', 'play-answered');
+    const choice = Number(btn.dataset.c);
+    if (player.selectedAnswers.has(choice)) {
+      player.selectedAnswers.delete(choice);
+      btn.classList.remove('selected');
+      btn.setAttribute('aria-pressed', 'false');
+    } else {
+      player.selectedAnswers.add(choice);
+      btn.classList.add('selected');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    const submitButton = $('#pq-submit');
+    if (submitButton) submitButton.disabled = player.selectedAnswers.size === 0;
   });
 }

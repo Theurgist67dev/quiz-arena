@@ -31,6 +31,8 @@ class HostGame {
     this.revealTimer = null;
     this.idTries = 0;
     this.destroyed = false;
+    this.gameId = crypto.randomUUID();
+    this.startedAt = null;
   }
 
   /* ---------- room / connections ---------- */
@@ -112,9 +114,11 @@ class HostGame {
     const p = this.players.get(conn.connectionId);
     if (!p || this.phase !== 'question' || d.i !== this.qIndex) return;
     if (p.choice !== null || p.joinedAtQ === this.qIndex) return;  // already answered / joined mid-question
-    const choice = Number(d.c);
-    if (!Number.isInteger(choice) || choice < 0 || choice >= this.question().answers.length) return;
-    p.choice = choice;
+    const rawChoices = Array.isArray(d.c) ? d.c : [d.c];
+    const choices = [...new Set(rawChoices.map(Number))].sort((a, b) => a - b);
+    if (!choices.length || choices.length > this.question().answers.length ||
+        choices.some(choice => !Number.isInteger(choice) || choice < 0 || choice >= this.question().answers.length)) return;
+    p.choice = choices;
     p.answerMs = Date.now() - this.qStartedAt;
     $('#hq-answered').textContent = this.answeredCount();
     this.checkAllAnswered();
@@ -206,6 +210,7 @@ class HostGame {
     /* players who joined during the lobby are eligible immediately */
     if (i === 0) for (const p of this.players.values()) p.joinedAtQ = -1;
 
+    if (i === 0) this.startedAt = new Date().toISOString();
     this.qStartedAt = Date.now();
     this.broadcast({
       t: 'q', i, n: this.quiz.questions.length,
@@ -243,7 +248,9 @@ class HostGame {
     const mult = q.points === 'double' ? 2 : q.points === 'none' ? 0 : 1;
 
     for (const p of this.players.values()) {
-      const gotIt = p.choice !== null && correctSet.has(p.choice);
+      const selectedSet = new Set(Array.isArray(p.choice) ? p.choice : []);
+      const gotIt = selectedSet.size === correctSet.size &&
+        [...correctSet].every(choice => selectedSet.has(choice));
       let pts = 0;
       if (gotIt) {
         p.streak++;
@@ -276,7 +283,7 @@ class HostGame {
     }
 
     /* host reveal screen: histogram + correct answers */
-    const counts = q.answers.map((_, k) => [...this.players.values()].filter(p => p.choice === k).length);
+    const counts = q.answers.map((_, k) => [...this.players.values()].filter(p => Array.isArray(p.choice) && p.choice.includes(k)).length);
     const max = Math.max(1, ...counts);
     $('#hr-text').textContent = q.text;
     $('#hr-histo').innerHTML = counts.map((c, k) => `
@@ -353,7 +360,9 @@ class HostGame {
     const ranked = this.ranking();
     for (const p of ranked) {
       if (p.conn.open) p.conn.send({
-        t: 'end', rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score, players: ranked.map(x => ({ name: x.name, score: x.score })),
+        t: 'end', gameId: this.gameId, startedAt: this.startedAt,
+        rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score,
+        players: ranked.map(x => ({ name: x.name, score: x.score })),
       });
     }
     const step = (p, cls, place) => p ? `
@@ -373,9 +382,12 @@ class HostGame {
     $('#hp-again').onclick = () => {
       for (const p of this.players.values()) { p.score = 0; p.streak = 0; }
       this.qIndex = -1;
+      this.gameId = crypto.randomUUID();
+      this.startedAt = null;
       this.renderLobby();
     };
   }
+
 
   destroy() {
     this.destroyed = true;

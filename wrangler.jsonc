@@ -29,5 +29,29 @@
     "SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M": "3600",
     "SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M": "980",
     "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M": "1620"
+  },
+  // Isolated D1 + role variables for Cloudflare Worker Preview builds.
+  "previews": {
+    "vars": {
+      "SAKELAR_MODEL_ARCHITECT": "openai/gpt-6-luna",
+      "SAKELAR_MODEL_DEVELOPER": "deepseek/deepseek-v4-pro",
+      "SAKELAR_MODEL_REVIEWER": "minimax/minimax-m3",
+      "SAKELAR_MODEL_TESTER": "deepseek/deepseek-v4-flash-0731",
+      "SAKELAR_PRICE_ARCHITECT_INPUT_IDR_PER_M": "720",
+      "SAKELAR_PRICE_ARCHITECT_OUTPUT_IDR_PER_M": "3600",
+      "SAKELAR_PRICE_DEVELOPER_INPUT_IDR_PER_M": "3000",
+      "SAKELAR_PRICE_DEVELOPER_OUTPUT_IDR_PER_M": "6355",
+      "SAKELAR_PRICE_REVIEWER_INPUT_IDR_PER_M": "1800",
+      "SAKELAR_PRICE_REVIEWER_OUTPUT_IDR_PER_M": "3600",
+      "SAKELAR_PRICE_TESTER_INPUT_IDR_PER_M": "980",
+      "SAKELAR_PRICE_TESTER_OUTPUT_IDR_PER_M": "1620"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "quiz-arena-preview-db",
+        "database_id": "2ab0b93e-17cf-4d9c-ad3f-f4142dff0fbf"
+      }
+    ]
   }
 }

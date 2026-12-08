@@ -46,6 +46,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
 <pre id="result">Jawaban AI akan tampil di sini.</pre>
 </section>
 <section class="card">
+<h2>Diskusi Tim Empat AI</h2>
+<p class="muted warning">Menjalankan empat panggilan Sakelar berbayar secara berurutan. Tim membaca snapshot file publik repositori, lalu Architect, Developer, Reviewer, dan Tester saling meneruskan hasil. Setiap panggilan tetap tunduk pada ledger anggaran. Hasil Developer berupa usulan patch; belum otomatis diterapkan ke GitHub.</p>
+<label for="team-goal">Mandat pemilik</label>
+<textarea id="team-goal">Kepentingan pemilik hanya satu: Quiz Arena harus dikembangkan menjadi produk yang berpotensi menghasilkan pendapatan. Tim bebas menentukan produk, fitur, arsitektur, strategi, dan urutan pengerjaan terbaik berdasarkan kode yang ada. Gunakan anggaran Sakelar yang tersedia secara bertanggung jawab. Jangan meminta pemilik menentukan detail game.</textarea>
+<button id="run-team">Jalankan diskusi empat AI (berbayar)</button>
+<div id="team-status" class="status" aria-live="polite">Tim belum dijalankan.</div>
+<pre id="team-results">Hasil diskusi akan tampil di sini.</pre>
+</section>
+<section class="card">
 <h2>Hasil eksperimen otomatis</h2>
 <p class="muted">Membaca hasil empat agen dari D1. Tidak memanggil model dan tidak menambah biaya API.</p>
 <button class="secondary" id="load-experiments">Muat hasil eksperimen</button>
@@ -76,6 +85,50 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0f14;padding:12px;
       show("diagnostics",{modelCount:models.count,models:models.models,budget:budget.budget});
     } catch (e) { show("status","Pemeriksaan gagal: "+e.message); }
     finally { $("check").disabled = false; }
+  });
+  $("run-team").addEventListener("click", async () => {
+    token = $("token").value.trim();
+    if (!token) { show("team-status","Masukkan AI Admin Token terlebih dahulu."); return; }
+    const goal = $("team-goal").value.trim();
+    if (!goal) { show("team-status","Mandat pemilik belum diisi."); return; }
+    if (!confirm("Ini akan menjalankan empat panggilan model berbayar secara berurutan. Lanjutkan?")) return;
+    const button = $("run-team");
+    button.disabled = true;
+    const outputs = [];
+    show("team-status","Mengambil snapshot kode Quiz Arena dari GitHub…");
+    show("team-results","Menyiapkan konteks proyek…");
+    try {
+      const paths = ["README.md","index.html","js/app.js","js/host.js","js/player.js","js/solo.js","js/store.js","worker.js","migrations/0001_player_profiles.sql"];
+      const chunks = [];
+      for (const path of paths) {
+        const response = await fetch("https://raw.githubusercontent.com/Theurgist67dev/quiz-arena/main/" + path);
+        if (!response.ok) continue;
+        const source = await response.text();
+        chunks.push("FILE: " + path + "\n" + source.slice(0, 2600));
+      }
+      const projectContext = "SNAPSHOT SUMBER QUIZ ARENA (sebagian file dipotong untuk batas konteks; jangan menganggap bagian yang tidak terlihat):\n\n" + chunks.join("\n\n").slice(0, 19000);
+      if (!chunks.length) throw new Error("Tidak berhasil mengambil file repositori. Periksa koneksi internet.");
+      const roles = [
+        {role:"architect",tokens:1500,label:"Architect",instruction:"Analisis produk dan bisnis dari kode yang tersedia. Tentukan strategi terbaik untuk menjadikan Quiz Arena produk yang berpotensi menghasilkan pendapatan. Bebas memilih arah dan fitur. Identifikasi fakta kode, asumsi, risiko, prioritas, dan rencana kerja. Jangan meminta pemilik memilih detail."},
+        {role:"developer",tokens:2200,label:"Developer",instruction:"Bertindak sebagai lead developer. Kritik rencana Architect bila perlu, lalu turunkan menjadi rancangan implementasi teknis konkret. Pilih pekerjaan pertama dengan dampak bisnis terbaik. Sertakan file target, perubahan spesifik, dan unified diff bila cukup bukti. Jangan mengarang isi file yang tidak terlihat."},
+        {role:"reviewer",tokens:1500,label:"Reviewer",instruction:"Bantah dan periksa strategi Architect serta rancangan/patch Developer. Cari asumsi bisnis lemah, risiko teknis, keamanan, biaya operasional, dan regresi. Berikan keputusan: terima, revisi, atau tolak, dengan alasan."},
+        {role:"tester",tokens:1500,label:"Tester",instruction:"Evaluasi hasil tiga agen sebelumnya. Susun acceptance criteria dan test cases yang dapat direproduksi, termasuk Android/mobile, multiplayer, keamanan, dan validasi monetisasi bila relevan. Bedakan tes yang bisa dijalankan dari yang baru direncanakan."}
+      ];
+      for (let i=0;i<roles.length;i++) {
+        const r=roles[i];
+        show("team-status",r.label + " sedang bekerja ("+(i+1)+"/4)…");
+        const previous = outputs.map(x => "HASIL " + x.label.toUpperCase() + ":\n" + x.content).join("\n\n").slice(-8500);
+        const context = projectContext + (previous ? "\n\nDISKUSI SEBELUMNYA:\n" + previous : "");
+        const task = "MANDAT PEMILIK: " + goal + "\n\nPERAN DAN TUGAS: " + r.instruction + "\n\nTim harus mengambil keputusan sendiri. Tulis hasil yang spesifik, jujur tentang bukti dan keterbatasan, serta fokus pada kemajuan nyata.";
+        const data = await api("/api/ai/agent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:r.role,task,context,maxTokens:r.tokens})});
+        outputs.push({label:r.label,model:data.model,usage:data.usage,chargedIdr:data.budget?.chargedIdr,content:data.content});
+        show("team-results",outputs);
+      }
+      show("team-status","Diskusi empat AI selesai. Periksa hasil dan biaya setiap agen di bawah.");
+    } catch (e) {
+      show("team-status","Tim berhenti: "+e.message+"\nAgen yang sudah selesai tetap tercatat di bawah.");
+      show("team-results",outputs);
+    } finally { button.disabled = false; }
   });
   $("share-experiments").addEventListener("click", async () => {
     token = $("token").value.trim();

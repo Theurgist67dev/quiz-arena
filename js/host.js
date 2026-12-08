@@ -33,7 +33,6 @@ class HostGame {
     this.destroyed = false;
     this.gameId = crypto.randomUUID();
     this.startedAt = null;
-    this.resultsSaved = false;
   }
 
   /* ---------- room / connections ---------- */
@@ -359,10 +358,11 @@ class HostGame {
   showPodium() {
     this.phase = 'end';
     const ranked = this.ranking();
-    this.persistResults(ranked);
     for (const p of ranked) {
       if (p.conn.open) p.conn.send({
-        t: 'end', rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score, players: ranked.map(x => ({ name: x.name, score: x.score })),
+        t: 'end', gameId: this.gameId, startedAt: this.startedAt,
+        rank: ranked.indexOf(p) + 1, total: ranked.length, score: p.score,
+        players: ranked.map(x => ({ name: x.name, score: x.score })),
       });
     }
     const step = (p, cls, place) => p ? `
@@ -384,35 +384,10 @@ class HostGame {
       this.qIndex = -1;
       this.gameId = crypto.randomUUID();
       this.startedAt = null;
-      this.resultsSaved = false;
       this.renderLobby();
     };
   }
 
-  async persistResults(ranked) {
-    if (this.resultsSaved) return;
-    this.resultsSaved = true;
-    const uniquePlayers = new Map();
-    for (const p of ranked) {
-      if (p.playerCode && !uniquePlayers.has(p.playerCode)) uniquePlayers.set(p.playerCode, p);
-    }
-    const results = [...uniquePlayers.values()].map((p, index) => ({
-      playerCode: p.playerCode,
-      score: p.score,
-      placement: index + 1,
-    }));
-    if (!results.length || !this.startedAt) return;
-    try {
-      await authenticatedRequest('games/complete', 'POST', {
-        gameId: this.gameId,
-        startedAt: this.startedAt,
-        results,
-      });
-      showToast('Hasil pertandingan tersimpan ke leaderboard.', 'success');
-    } catch (error) {
-      showToast('Pertandingan selesai, tetapi hasil belum tersimpan: ' + error.message, 'error');
-    }
-  }
 
   destroy() {
     this.destroyed = true;

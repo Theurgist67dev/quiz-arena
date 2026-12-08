@@ -150,7 +150,10 @@ function playerOnMessage(d) {
           gameId: d.gameId, startedAt: d.startedAt, total: d.total,
           placement: d.rank, score: d.score,
         }).then(() => showToast('Hasil pertandinganmu tersimpan.', 'success'))
-          .catch(error => showToast('Hasil belum tersimpan: ' + error.message, 'error'));
+          .catch(error => {
+            player.savedGames.delete(d.gameId);
+            showToast('Hasil belum tersimpan: ' + error.message, 'error');
+          });
       }
       $('#pe-rank').textContent = `Peringkat ${ordinal(d.rank)}, ${player.name}!`;
       $('#pe-score').textContent = `Skor akhir: ${d.score} poin`;
